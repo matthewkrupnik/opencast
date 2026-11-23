@@ -365,6 +365,15 @@ final class LibraryStore {
         }
     }
 
+    /// After `SyncedRecordRecreator` swapped every synced row for an equal
+    /// copy: the value-comparing reloads would keep the deleted rows, so the
+    /// held subscription and progress rows are replaced unconditionally.
+    /// Runs in the same main-actor turn as the save.
+    func republishRecreatedSyncedRecords(modelContext: ModelContext) throws {
+        subscriptions = try modelContext.fetch(activeSubscriptionsDescriptor())
+        try progressWriter.reload(modelContext: modelContext)
+    }
+
     private struct SyncedProgressProbe: Equatable {
         var count: Int
         var latestUpdatedAt: Date?

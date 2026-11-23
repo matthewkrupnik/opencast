@@ -7,6 +7,7 @@ struct SettingsSyncView: View {
         Form {
             SettingsSyncSection(accountStatus: appModel.syncStatus.accountStatus)
             SettingsSyncDetailsSection()
+            SettingsSyncReuploadSection()
         }
         .settingsSubscreen(title: "iCloud Sync")
     }

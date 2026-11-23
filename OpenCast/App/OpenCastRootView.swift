@@ -109,6 +109,10 @@ struct OpenCastRootView: View {
             await observeRemoteStoreChanges()
         }
         .task {
+            await initialSetupGate.wait()
+            appModel.resumeICloudReuploadIfPending(modelContext: modelContext)
+        }
+        .task {
             await runTranscriptionBenchmarkIfRequested()
         }
         .task {

@@ -84,6 +84,7 @@ final class OpenCastAppModel {
     let podcastDirectoryService: any PodcastDirectoryService
     let podcastDirectoryResolver: DirectoryFeedCandidateResolver
     let syncStatus: SyncStatusStore
+    let iCloudReupload: ICloudReuploadStore
     let allowsAutomaticFeedRefresh: Bool
     let adFreePassPresentationOverride: EpisodeAdFreePassPresentation?
     let adFreePassNotificationCenter: any AdFreePassNotificationCenter
@@ -268,6 +269,7 @@ final class OpenCastAppModel {
         runsVoiceBoostDeviceProbe: Bool = false,
         podcastDirectoryService: (any PodcastDirectoryService)? = nil,
         syncStatus: SyncStatusStore = SyncStatusStore(),
+        iCloudReupload: ICloudReuploadStore = ICloudReuploadStore(),
         allowsAutomaticFeedRefresh: Bool = true,
         adFreePassPresentationOverride: EpisodeAdFreePassPresentation? = nil,
         adFreePassQueueOverride: AdFreePassQueueUITestOverride? = nil,
@@ -463,6 +465,7 @@ final class OpenCastAppModel {
             feedService: DefaultFeedService(httpClient: resolvedHTTPClient)
         )
         self.syncStatus = syncStatus
+        self.iCloudReupload = iCloudReupload
         self.allowsAutomaticFeedRefresh = allowsAutomaticFeedRefresh
         self.adFreePassPresentationOverride = adFreePassPresentationOverride
         self.adFreePassNotificationCenter = adFreePassNotificationCenter ?? UNUserNotificationCenter.current()
@@ -743,6 +746,32 @@ final class OpenCastAppModel {
             forPlaylistIDs: change.removedPlaylistIDs.union(change.renamedPlaylistIDs)
         )
         return change
+    }
+
+    /// Settings → iCloud Sync → Replace iCloud Data: makes iCloud match this
+    /// device. Every synced row is recreated in one save, then
+    /// `ICloudReuploadStore` removes the iCloud records older than the
+    /// re-upload once the new copies are all there.
+    func reuploadICloudData(modelContext: ModelContext) throws {
+        let startedAt = Date.now
+        do {
+            if try SyncedRecordRecreator.recreateAll(modelContext: modelContext) > 0 {
+                try library.saveSyncedStore(modelContext)
+            }
+        } catch {
+            modelContext.rollback()
+            throw error
+        }
+        try library.republishRecreatedSyncedRecords(modelContext: modelContext)
+        iCloudReupload.begin(cutoff: startedAt.addingTimeInterval(-ICloudReuploadPlan.cutoffMargin)) {
+            try SyncedRecordRecreator.localCounts(modelContext: modelContext)
+        }
+    }
+
+    func resumeICloudReuploadIfPending(modelContext: ModelContext) {
+        iCloudReupload.resumeIfPending {
+            try SyncedRecordRecreator.localCounts(modelContext: modelContext)
+        }
     }
 
     /// Runs duplicate repair and reloads playlists when the pass changed their
