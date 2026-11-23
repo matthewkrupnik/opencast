@@ -257,6 +257,40 @@ struct PodcastAutoDownloadCoordinatorTests {
         #expect(fixture.downloads.record(for: fixture.id(1)) == nil)
     }
 
+    @Test("A played release is never downloaded automatically, doesn't use the limit, and still moves the watermark")
+    func playedReleaseIsSkipped() async throws {
+        let fixture = try await AutoDownloadFixture.make(releaseDays: [1])
+        defer { fixture.tearDown() }
+        fixture.coordinator.enableAutoDownload(forPodcastID: fixture.feedURL, modelContext: fixture.context)
+        await fixture.coordinator.runPass(modelContext: fixture.context)
+        fixture.downloads.cancelDownload(episodeID: fixture.id(0), modelContext: fixture.context)
+        #expect(fixture.settings.setKeepLimitOverride(.one, forPodcastID: fixture.feedURL, modelContext: fixture.context))
+        try await fixture.publish(releaseDays: [1, 2, 3])
+        #expect(fixture.library.markEpisodePlayed(try #require(fixture.episode(2)), modelContext: fixture.context))
+
+        await fixture.coordinator.runPass(modelContext: fixture.context)
+
+        #expect(fixture.startedEpisodeIDs == [fixture.id(1)])
+        #expect(fixture.watermark == AutoDownloadFixture.release(3))
+    }
+
+    @Test("A show whose new releases are all played moves its watermark without reading the network")
+    func allPlayedReleasesMoveWatermark() async throws {
+        let fixture = try await AutoDownloadFixture.make(releaseDays: [1])
+        defer { fixture.tearDown() }
+        fixture.coordinator.enableAutoDownload(forPodcastID: fixture.feedURL, modelContext: fixture.context)
+        await fixture.coordinator.runPass(modelContext: fixture.context)
+        let callsBefore = fixture.network.callCount
+        try await fixture.publish(releaseDays: [1, 2])
+        #expect(fixture.library.markEpisodePlayed(try #require(fixture.episode(1)), modelContext: fixture.context))
+
+        await fixture.coordinator.runPass(modelContext: fixture.context)
+
+        #expect(fixture.downloads.record(for: fixture.id(1)) == nil)
+        #expect(fixture.watermark == AutoDownloadFixture.release(2))
+        #expect(fixture.network.callCount == callsBefore)
+    }
+
     @Test("Shows that are not subscribed are ignored")
     func unsubscribedShowsAreIgnored() async throws {
         let fixture = try await AutoDownloadFixture.make(releaseDays: [1, 2, 3], subscribes: false)

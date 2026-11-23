@@ -230,8 +230,14 @@ final class PodcastAutoDownloadCoordinator {
         settings.autoDownloadPodcastIDs.intersection(library.activePodcastIDs).sorted()
     }
 
+    /// A release already played (here or on another device) is skipped but
+    /// still moves the watermark, like one downloaded by hand.
     private func candidates(in released: [EpisodeListItemSnapshot]) -> [EpisodeListItemSnapshot] {
-        released.filter { $0.audioURL != nil && downloads.record(for: $0.episodeID) == nil }
+        released.filter {
+            $0.audioURL != nil
+                && downloads.record(for: $0.episodeID) == nil
+                && !library.progressSummary(for: $0).isCompleted
+        }
     }
 
     private func advanceWatermark(
