@@ -1866,17 +1866,16 @@ final class EpisodeAdFreePassCoordinator {
     }
 
     /// Whether the stopped pass should hold its item for the environmental
-    /// auto-resume. An interrupted replacement restored the prior transcript
-    /// onto the record, so only the store's note can say; the pass reads it
-    /// once.
+    /// auto-resume: every stop the listener did not ask for — an
+    /// environmental failure, a lifecycle exit, an expired card — keeps it
+    /// queued, as the paused notification promises. Only the listener's
+    /// cancel drops it. The store's replacement note is still read once.
     private func consumeEnvironmentalInterruption(
         for episodeID: String,
         transcriptions: EpisodeTranscriptionStore
     ) -> Bool {
-        if let interruption = transcriptions.consumeInterruptedReplacement(for: episodeID) {
-            return interruption.isEnvironmental
-        }
-        return transcriptions.hasEnvironmentalInterruptionPending(for: episodeID)
+        _ = transcriptions.consumeInterruptedReplacement(for: episodeID)
+        return cancellationSource.lastCancellationReason != .userRequest
     }
 
     /// The trusted form of attachment, through the pass's own stores.

@@ -1800,13 +1800,41 @@ struct EpisodeAdFreePassCoordinatorTests {
         #expect(stages.last == .interrupted)
         #expect(fixture.coordinator.drainOutcomes.isEmpty)
         #expect(fixture.coordinator.lastFailureMessage == nil)
-        // A lifecycle stop drops the item, as for a first transcription.
-        #expect(fixture.coordinator.queueItems.isEmpty)
-        #expect(!fixture.coordinator.isQueuePausedForEnvironmentalInterrupt)
+        // A lifecycle stop holds the item for the auto-resume.
+        #expect(fixture.coordinator.queueItems.map(\.episodeID) == [episode.episodeID])
+        #expect(fixture.coordinator.isQueuePausedForEnvironmentalInterrupt)
         // The pass read the note once.
         #expect(fixture.transcriptions.interruptedReplacement(for: episode.episodeID) == nil)
         #expect(fixture.transcriptions.record(for: episode.episodeID)?.state == .completed)
         #expect(fixture.transcriptions.record(for: episode.episodeID)?.transcriptRelativePath == priorPath)
+    }
+
+    @Test("A lifecycle stop of an automatic first transcription holds the item and its record for the auto-resume")
+    func lifecycleStopHoldsAutomaticItemForAutoResume() async throws {
+        let transcriber = HoldingEpisodeTranscriber()
+        let fixture = try await makeFixture(
+            downloader: ImmediateEpisodeAudioDownloader(contents: Data("downloaded audio".utf8)),
+            transcriber: transcriber
+        )
+        let episode = makeEpisode(episodeID: "pass-lifecycle-auto")
+        var terminals: [AdFreePassQueueTerminalOutcome] = []
+        fixture.coordinator.onQueueTerminal = { terminals.append($0) }
+
+        fixture.enqueue(episode, origin: .auto)
+        #expect(await waitUntil { transcriber.requestCount == 1 })
+        fixture.transcriptions.interruptActiveJob(modelContext: fixture.context)
+
+        #expect(await waitUntil { fixture.coordinator.queueState == .pausedInterrupted })
+        #expect(terminals == [.interrupted])
+        #expect(fixture.coordinator.isQueuePausedForEnvironmentalInterrupt)
+        #expect(fixture.coordinator.queueItems.map(\.episodeID) == [episode.episodeID])
+        // Kept on disk too, so a relaunch restores it.
+        #expect(try fixture.context.fetch(FetchDescriptor<AdFreePassQueueItemRecord>()).map(\.episodeID) == [episode.episodeID])
+
+        fixture.coordinator.resumeQueueForEnvironmentalAutoResume()
+
+        #expect(await waitUntil { transcriber.requestCount == 2 })
+        #expect(fixture.coordinator.activeEpisodeID == episode.episodeID)
     }
 
     @Test("An environmental stop of a replacement pauses the drain with the item held, and the auto-resume completes it")
