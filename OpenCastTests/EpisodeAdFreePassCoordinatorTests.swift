@@ -245,49 +245,6 @@ struct EpisodeAdFreePassCoordinatorTests {
         })
     }
 
-    @Test("Acceptance is observable before persistence and background preparation are released")
-    func acceptancePrecedesLaunchPreparation() async throws {
-        let gate = AsyncTestGate()
-        let downloader = GatedEpisodeAudioDownloader()
-        let fixture = try await makeFixture(
-            downloader: downloader,
-            launchPreparationGate: {
-                await gate.wait()
-            }
-        )
-        let episode = makeEpisode(episodeID: "queue-acceptance-before-launch")
-        var didPrepareBackgroundSession = false
-
-        fixture.enqueue(
-            episode,
-            prepare: {
-                didPrepareBackgroundSession = true
-            }
-        )
-
-        #expect(fixture.coordinator.queueState == .running)
-        #expect(fixture.coordinator.queueStatus(for: episode.episodeID) == .queued(ahead: 0))
-        #expect(fixture.presentation(for: episode).phase == .queued)
-        #expect(!didPrepareBackgroundSession)
-        #expect(fixture.downloads.record(for: episode.episodeID) == nil)
-        #expect(try fixture.context.fetch(FetchDescriptor<AdFreePassQueueItemRecord>()).isEmpty)
-
-        await gate.release()
-
-        #expect(await waitUntil {
-            didPrepareBackgroundSession
-                && fixture.coordinator.activeEpisodeID == episode.episodeID
-        })
-        let persistedRecords = try fixture.context.fetch(
-            FetchDescriptor<AdFreePassQueueItemRecord>()
-        )
-        #expect(!persistedRecords.isEmpty)
-        downloader.release(urlContaining: episode.episodeID)
-        #expect(await waitUntil {
-            fixture.coordinator.queueState == .idle
-        })
-    }
-
     @Test("Auto enqueue skips episodes with a current completed analysis")
     func autoEnqueueSkipsAlreadyAnalyzedEpisodes() async throws {
         let fixture = try await makeFixture(
@@ -1428,41 +1385,6 @@ struct EpisodeAdFreePassCoordinatorTests {
 
         #expect(transcriber.requestCount == 1)
         #expect(fixture.analysisEnvironment.resolvedRunIDs.count == 1)
-    }
-
-    @Test("Explicit engine override re-transcribes despite a completed transcript from another engine")
-    func explicitOverrideRetranscribesDespiteCompletedTranscript() async throws {
-        let transcriber = CompletingEpisodeTranscriber()
-        // Apple available with installed assets: first create an Apple-identity
-        // transcript, then the whisper override must re-run.
-        let fixture = try await makeFixture(
-            downloader: ImmediateEpisodeAudioDownloader(contents: Data("downloaded audio".utf8)),
-            transcriber: transcriber,
-            appleSpeechAvailable: true
-        )
-        let episode = makeEpisode(episodeID: "ad-free-reuse-override")
-        var refreshCount = 0
-
-        fixture.enqueue(episode, engine: .appleSpeech, refreshSkipZones: {
-            refreshCount += 1
-            return 1
-        })
-        #expect(await waitUntil {
-            refreshCount == 1 && fixture.coordinator.activeEpisodeID == nil
-        })
-        #expect(transcriber.requestCount == 1)
-        #expect(fixture.transcriptions.record(for: episode.episodeID)?.modelIdentifier == "apple-speech-transcriber.en_US")
-
-        fixture.enqueue(episode, engine: .selectedWhisperModel, refreshSkipZones: {
-            refreshCount += 1
-            return 1
-        })
-        #expect(await waitUntil {
-            refreshCount == 2 && fixture.coordinator.activeEpisodeID == nil
-        })
-
-        #expect(transcriber.requestCount == 2)
-        #expect(fixture.transcriptions.record(for: episode.episodeID)?.modelIdentifier == OpenCastWhisperModel.tinyEnglish.rawValue)
     }
 
     @Test("An auto pass after a re-download re-runs only when the new bytes differ from the transcribed ones")

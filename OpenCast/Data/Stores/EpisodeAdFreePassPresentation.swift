@@ -107,8 +107,6 @@ struct EpisodeAdFreePassPresentation: Equatable {
         )
     }
 
-    /// A current analysis whose trusted download is gone: nothing is marked
-    /// for this audio, and a new pass restores the skips.
     static let detached = EpisodeAdFreePassPresentation(
         stage: .idle,
         phase: .idle,

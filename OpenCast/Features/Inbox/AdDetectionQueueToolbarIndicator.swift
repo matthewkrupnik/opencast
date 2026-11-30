@@ -37,8 +37,6 @@ struct AdDetectionQueueToolbarIndicator: View {
 
                 do {
                     try await Task.sleep(for: .seconds(4))
-                } catch is CancellationError {
-                    return
                 } catch {
                     return
                 }

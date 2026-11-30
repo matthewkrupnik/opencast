@@ -1,8 +1,6 @@
 import Foundation
 import SwiftData
 
-/// Download settings changes, each saved first and acted on after: turning
-/// a show on downloads its newest episode, and a lower limit trims at once.
 extension OpenCastAppModel {
     @discardableResult
     func setAutoDownloadsNewEpisodes(
@@ -42,7 +40,6 @@ extension OpenCastAppModel {
         return true
     }
 
-    /// Turning Wi-Fi Only off starts any downloads it was holding back.
     @discardableResult
     func setAutoDownloadsRequireWiFi(_ requiresWiFi: Bool, modelContext: ModelContext) -> Bool {
         guard downloadSettings.setAutoDownloadsRequireWiFi(requiresWiFi, modelContext: modelContext) else {

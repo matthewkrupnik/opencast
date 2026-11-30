@@ -39,8 +39,6 @@ struct SettingsAIServicesNoticeSection: View {
         appModel.analysisPolicy.snapshot.bundle.trial
     }
 
-    /// The day Google answered, while the state is free tier and a Google
-    /// key is saved.
     private var freeTierDay: Date? {
         guard case .freeTier(let day) = appModel.analysisKeyTier.state,
               appModel.analysisKeys.presence(for: .google).isSaved

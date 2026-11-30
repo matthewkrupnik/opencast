@@ -11,20 +11,11 @@ import SwiftData
 /// method here throws and the store records the failure.
 @Observable
 final class EpisodeProgressWriter {
-    /// Existing rows observe their SwiftData model directly. This revision
-    /// is reserved for index membership changes and out-of-band reloads.
+    /// Moves only on index membership changes and reloads; rows observe their SwiftData model.
     private(set) var revision = 0
-    /// Advances after every write here that can change what a played-state
-    /// filter reads (completed, has a position, or a duration that falls
-    /// back to the episode's), including an in-place edit `revision`
-    /// ignores, for derived readers that cannot observe each record (smart
-    /// playlist evaluations). A playback flush that only moves the position
-    /// leaves it alone, so listening does not re-evaluate every list. It
-    /// also advances when the save of an in-place edit fails, because the
-    /// live row keeps the edit. A save with `refreshObservableProgress:
-    /// false` leaves its status change pending instead, and the next
-    /// observable write or refetch publishes it: that write compares against
-    /// the already-updated row, so it cannot see the change on its own.
+    /// Moves on any write that can change a played-state filter's input, in-place edits included,
+    /// but not on a position-only flush, so listening does not re-evaluate every list. A failed
+    /// save still moves it: the live row keeps the edit.
     private(set) var statusRevision = 0
     /// Set by a suppressed save that changed a status; drained into
     /// `statusRevision` when suppression ends.
@@ -49,7 +40,6 @@ final class EpisodeProgressWriter {
 
     // MARK: - Projection
 
-    /// Refetches the whole table; store reloads that follow other writes.
     func reload(modelContext: ModelContext) throws {
         replaceAll(try modelContext.fetch(EpisodeProgressIndex.allRecordsDescriptor()))
         publishStatusChange(false)
@@ -82,12 +72,8 @@ final class EpisodeProgressWriter {
 
     // MARK: - Writes
 
-    /// Returns false when nothing meaningful changed: no save, no credit.
-    /// `refreshObservableProgress: false` saves without touching the
-    /// projection (flushes from a scene that is not on screen, or with Now
-    /// Playing presented); the next `reloadIfChanged` publishes the row, and
-    /// a status change it carried waits for that or the next observable
-    /// write.
+    /// Returns false, without saving, when nothing meaningful changed. With
+    /// `refreshObservableProgress: false` the projection waits for the next `reloadIfChanged`.
     func update(
         episodeID: String,
         podcastID: String,
@@ -211,10 +197,7 @@ final class EpisodeProgressWriter {
         return true
     }
 
-    /// Deletes the matching progress rows of shows with no subscription
-    /// record at all (archived subscriptions still mark a show as
-    /// deliberately kept), writing one feed-progress tombstone per cleared
-    /// feed when a date is given. Returns how many rows went.
+    /// An archived subscription still marks its show as kept.
     func deleteUnsubscribedRecords(
         modelContext: ModelContext,
         writingTombstonesAt tombstoneDate: Date?,
@@ -277,8 +260,6 @@ final class EpisodeProgressWriter {
         return true
     }
 
-    /// Advances `statusRevision` for a change that can move a played-state
-    /// answer, folding in any change a suppressed save left pending.
     private func publishStatusChange(_ changesStatus: Bool = true) {
         guard changesStatus || hasPendingStatusChange else {
             return
@@ -305,10 +286,8 @@ final class EpisodeProgressWriter {
         return previous != updated
     }
 
-    /// What `LibraryStore.progressSummary` feeds the played-state filters
-    /// from a row: completed, and a position of at least a second. Nil when
-    /// the row has no duration, because the summary then falls back to the
-    /// episode's own duration, which this writer cannot see.
+    /// Must match what `LibraryStore.progressSummary` feeds the played-state filters. Nil without
+    /// a duration: the summary then uses the episode's own, which this writer cannot see.
     private static func statusInputs(
         position: TimeInterval,
         duration: TimeInterval?,

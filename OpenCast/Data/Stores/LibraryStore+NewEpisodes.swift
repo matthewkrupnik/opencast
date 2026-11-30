@@ -42,9 +42,6 @@ extension LibraryStore {
         return count
     }
 
-    /// The newest cached episode already released at
-    /// `newEpisodeReferenceDate`, regardless of played state; nil when the
-    /// show has no dated, released episode.
     func latestReleasedEpisodeDate(forPodcastID podcastID: String) -> Date? {
         if let preloadedLatestReleaseDateByPodcastID {
             return preloadedLatestReleaseDateByPodcastID[podcastID]
@@ -57,8 +54,6 @@ extension LibraryStore {
             .first { $0.timeIntervalSinceReferenceDate <= asOf.timeIntervalSinceReferenceDate }
     }
 
-    /// The show's newest cached episode released by `asOf`; nil when it has
-    /// no dated, released episode.
     func newestReleasedEpisode(forPodcastID podcastID: String, asOf: Date) -> EpisodeListItemSnapshot? {
         let episodes = episodes
         return episodeReleaseOrderByPodcastID[podcastID]?
@@ -67,9 +62,6 @@ extension LibraryStore {
             .first { ($0.publishedAt ?? .distantFuture).timeIntervalSinceReferenceDate <= asOf.timeIntervalSinceReferenceDate }
     }
 
-    /// The show's cached episodes released after `publishedAfter` and by
-    /// `asOf`, newest first. Episodes dated later than `asOf` are skipped,
-    /// so a future-dated item never counts as released.
     func releasedEpisodes(
         forPodcastID podcastID: String,
         publishedAfter: Date,

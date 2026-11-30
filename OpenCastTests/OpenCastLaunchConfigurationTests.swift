@@ -31,7 +31,6 @@ struct OpenCastLaunchConfigurationTests {
         #expect(configuration.forcesOnboarding == false)
         #expect(configuration.forcedAppearance == .system)
         #expect(configuration.adFreePassPresentationOverride == nil)
-        #expect(configuration.uiTestLibraryLoadDelayMilliseconds == nil)
         #expect(configuration.usesUITestSeedFeedRefreshService == false)
     }
 
@@ -93,7 +92,6 @@ struct OpenCastLaunchConfigurationTests {
         #expect(configuration.forcesOnboarding == false)
         #expect(configuration.forcedAppearance == .system)
         #expect(configuration.adFreePassPresentationOverride == nil)
-        #expect(configuration.uiTestLibraryLoadDelayMilliseconds == nil)
     }
 
     @Test("UI-test seed and appearance flags require UI testing mode")
@@ -126,7 +124,6 @@ struct OpenCastLaunchConfigurationTests {
         #expect(configuration.forcesOnboarding == false)
         #expect(configuration.forcedAppearance == .system)
         #expect(configuration.adFreePassPresentationOverride == nil)
-        #expect(configuration.uiTestLibraryLoadDelayMilliseconds == nil)
     }
 
     @Test("UI-test launch flags enable in-memory seeded runs")
@@ -160,7 +157,6 @@ struct OpenCastLaunchConfigurationTests {
         #expect(configuration.forcesOnboarding == false)
         #expect(configuration.forcedAppearance == .light)
         #expect(configuration.adFreePassPresentationOverride?.stage == .completed(zoneCount: 2))
-        #expect(configuration.uiTestLibraryLoadDelayMilliseconds == nil)
     }
 
     @Test("UI-test ad-free pass presentation override requires UI testing mode")
@@ -187,30 +183,6 @@ struct OpenCastLaunchConfigurationTests {
         #expect(enabledConfiguration.adFreePassPresentationOverride?.stage == .failed(
             message: "Your provider is busy or at its limit. Try again later."
         ))
-    }
-
-    @Test("UI-test library load delay only applies in UI testing mode")
-    func uiTestLibraryLoadDelayRequiresUITestingMode() {
-        let ignoredConfiguration = OpenCastLaunchConfiguration.resolving(
-            arguments: [
-                "OpenCast"
-            ],
-            environment: [
-                "OPENCAST_UI_TEST_LIBRARY_LOAD_DELAY_MILLISECONDS": "750"
-            ]
-        )
-        let enabledConfiguration = OpenCastLaunchConfiguration.resolving(
-            arguments: [
-                "OpenCast",
-                "--opencast-ui-testing"
-            ],
-            environment: [
-                "OPENCAST_UI_TEST_LIBRARY_LOAD_DELAY_MILLISECONDS": "750"
-            ]
-        )
-
-        #expect(ignoredConfiguration.uiTestLibraryLoadDelayMilliseconds == nil)
-        #expect(enabledConfiguration.uiTestLibraryLoadDelayMilliseconds == 750)
     }
 
     @Test("UI-test seed feed refresh service requires UI testing mode")

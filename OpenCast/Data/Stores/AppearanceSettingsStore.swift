@@ -2,11 +2,8 @@ import Foundation
 import Observation
 import SwiftData
 
-/// Device-local appearance preferences. Every load and save runs in its own
-/// short-lived context, as in `LibraryDisplaySettingsStore`: a failed save is
-/// discarded with that context instead of lingering as a dirty row that a
-/// later unrelated save would commit. Published values change only after a
-/// save succeeds.
+/// Each save runs in its own short-lived context, so a failed save is discarded with it instead of
+/// lingering as a dirty row that a later unrelated save would commit.
 @Observable
 final class AppearanceSettingsStore {
     private static let modeKey = "appearance.mode"
@@ -18,7 +15,6 @@ final class AppearanceSettingsStore {
 
     @ObservationIgnored private let save: (ModelContext) throws -> Void
 
-    /// `save` is the test seam for preference saves.
     init(save: @escaping (ModelContext) throws -> Void = { try $0.save() }) {
         self.save = save
     }

@@ -105,22 +105,6 @@ struct EpisodeAdFreePassBackgroundSessionTests {
         #expect(!session.isArmed)
     }
 
-    @Test("Debug force flag degrades to foreground-only before registration")
-    func debugForceFlagDegradesBeforeRegistration() {
-        let scheduler = FakeAdFreePassContinuedTaskScheduler()
-        let session = EpisodeAdFreePassBackgroundSession(
-            scheduler: scheduler,
-            forceForegroundOnly: { true }
-        )
-
-        session.arm(episodeTitle: "Forced Foreground Episode")
-        session.noteStage(.transcribing(transcriptionProgress(0.5)))
-
-        #expect(scheduler.registerCallCount == 0)
-        #expect(scheduler.submitCallCount == 0)
-        #expect(!session.isProtectingBackgroundExecution)
-    }
-
     @Test("Stage flow drives monotonic progress")
     func stageFlowDrivesMonotonicProgress() {
         let scheduler = FakeAdFreePassContinuedTaskScheduler()

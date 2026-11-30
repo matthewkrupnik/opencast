@@ -756,8 +756,6 @@ struct EpisodeTranscriptAnalysisStoreTests {
         #expect(!body.contains("minutes"))
         #expect(!body.contains("shared"))
         #expect(!TranscriptAnalysisFeatureFlags.chargesTranscriptionMinutes)
-        #expect(TranscriptAnalysisGenerateDisclosureCopy.confirmationBody(chargesTranscriptionMinutes: true)
-            .hasSuffix("\nUses transcription minutes."))
         #expect(TranscriptAnalysisGenerateDisclosureCopy.title == "Generate Chapters & Summary?")
         #expect(TranscriptAnalysisGenerateDisclosureCopy.confirmButtonTitle == "Generate")
     }

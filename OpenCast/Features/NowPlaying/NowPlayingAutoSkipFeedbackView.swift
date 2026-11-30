@@ -36,8 +36,6 @@ struct NowPlayingAutoSkipFeedbackView: View {
             guard feedback > 0 else { return }
             do {
                 try await Task.sleep(for: .milliseconds(2500))
-            } catch is CancellationError {
-                return
             } catch {
                 return
             }

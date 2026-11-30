@@ -25,8 +25,6 @@ extension OpenCastAppModel {
         return true
     }
 
-    /// A rate gives the show its own speed; nil returns it to the global
-    /// speed.
     @discardableResult
     func setPodcastPlaybackRateOverride(
         _ rate: Float?,

@@ -11,7 +11,6 @@ import SwiftUI
 /// the rule the sheet is handed, so the list updates in place and keeps its
 /// scroll position.
 struct PlaylistShowsPickerSheet: View {
-    /// Above this many shows the search field stays in view.
     private static let searchThreshold = 10
 
     @Environment(OpenCastAppModel.self) private var appModel

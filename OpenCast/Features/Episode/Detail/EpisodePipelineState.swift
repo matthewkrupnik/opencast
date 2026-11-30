@@ -1,8 +1,6 @@
 import Foundation
 
-/// Pure mapping from queue/store state to the episode pipeline progress card.
-/// `nil` means the card is hidden. First matching rule wins; the order follows
-/// the redesign plan's mapping table.
+/// `nil` hides the card. The first matching rule wins, so rule order matters.
 struct EpisodePipelineState: Equatable {
     let title: String
     let steps: [EpisodePipelineStep]
@@ -29,8 +27,8 @@ struct EpisodePipelineState: Equatable {
     static let appleSpeechRestartFootnote = "Paused — Apple transcription starts over from the beginning."
     static let modelConsentFootnote = "A speech model download is needed to continue."
 
-    /// Fixed copy per persisted failure kind, so the reason survives a
-    /// relaunch; raw server strings never render on the card.
+    /// Raw server strings never render on the card; fixed copy per persisted failure kind
+    /// survives a relaunch.
     static func analysisFailedMessage(for kind: EpisodeAnalysisFailureKind?) -> String {
         switch kind {
         case .serviceUnavailable:
@@ -92,8 +90,7 @@ struct EpisodePipelineState: Equatable {
             )
         }
 
-        // A current completed analysis means the chips and ad-span timeline
-        // take over; nothing below outranks it.
+        // Nothing below outranks a current completed analysis.
         if case .completed(_, isStale: false) = analysis {
             return nil
         }

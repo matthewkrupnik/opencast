@@ -16,8 +16,6 @@ struct EpisodeMoreMenu: View {
     let isPlayed: Bool
     let hasProgressRecord: Bool
     let onClearProgress: () -> Void
-    /// The page's Make Ad-Free route, offered by name when the page's
-    /// caption says the skips need it.
     let onDetectAdsAgain: () -> Void
     let onShowEpisodeDiagnostics: () -> Void
     let onActionError: (String) -> Void

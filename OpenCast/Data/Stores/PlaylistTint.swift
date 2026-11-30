@@ -37,8 +37,7 @@ nonisolated enum PlaylistTint: String, CaseIterable, Codable, Sendable {
         }
     }
 
-    /// The text color for a label on a prominent fill of this tint: white
-    /// reads at about 2:1 on the light fills, black above 8:1.
+    /// White reads at about 2:1 on the light fills, black above 8:1.
     var prominentLabelColor: Color {
         switch self {
         case .orange, .yellow, .green, .teal:
@@ -48,8 +47,6 @@ nonisolated enum PlaylistTint: String, CaseIterable, Codable, Sendable {
         }
     }
 
-    /// Unknown or missing keys (a newer palette, a hand-inserted row) fall
-    /// back to blue.
     static func resolved(_ key: String?) -> PlaylistTint {
         key.flatMap(PlaylistTint.init(rawValue:)) ?? .blue
     }

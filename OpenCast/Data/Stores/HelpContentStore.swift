@@ -9,8 +9,6 @@ final class HelpContentStore {
     nonisolated static let bundledResourceName = "HelpContent"
 
     private(set) var document: HelpDocument
-    /// Set only when the bundled document itself cannot be used; the Help hub
-    /// shows it instead of an empty list.
     private(set) var loadErrorMessage: String?
 
     @ObservationIgnored private let currentBuild: Int

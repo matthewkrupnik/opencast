@@ -12,12 +12,8 @@ import UserNotifications
 final class OpenCastAppModel {
     @ObservationIgnored lazy var systemActions = OpenCastSystemActionRouter(appModel: self)
     var systemSearchRequest: OpenCastSearchRequest?
-    /// The periodic synced flush only guards against a hard crash mid-listen
-    /// (losing up to this much position is accepted); every deliberate exit -
-    /// pause, seek, skip, background, completion, dismiss, episode switch -
-    /// flushes through a boundary immediately. Writing the CloudKit-synced
-    /// progress record every 5 seconds kept the export machinery churning for
-    /// entire listening sessions.
+    /// Only guards against a crash mid-listen: every deliberate exit flushes at once. A short
+    /// interval keeps CloudKit's export machinery churning for the whole session.
     static let playbackProgressPersistenceInterval = Duration.seconds(60)
 
     let cacheController: OpenCastCacheController
@@ -35,7 +31,6 @@ final class OpenCastAppModel {
     let adAnalyses: EpisodeAdAnalysisStore
     let transcriptAnalyses: EpisodeTranscriptAnalysisStore
     let publisherChapters: PublisherChaptersStore
-    /// Which episodes' Private Notes changed, for the views that fetch them.
     let episodeNotes = EpisodeNotesChangeTracker()
     let transcriptIntelligence: TranscriptIntelligenceStore
     let analysisPolicy: AnalysisPolicySnapshotStore
@@ -46,19 +41,12 @@ final class OpenCastAppModel {
     let analysisKeyNotice: AnalysisKeyNoticeStore
     let analysisKeyRequired: AnalysisKeyRequiredPresenter
     let analysisKeyTester: any AnalysisKeyTesting
-    /// The durable record of every analysis run (both features).
     let analysisRuns: AnalysisRunRecordStore
-    /// The install's trial status, cached for an hour.
     let analysisTrialStatus: AnalysisTrialStatusCache
     let analysisTrialReachability: AnalysisTrialReachability
-    /// Decides each analysis run's route: key, trial or key screen.
     let analysisRoutes: AnalysisRouteResolver
-    /// Builds each analysis run's transport from its route.
     let analysisTransports: AnalysisTransportFactory
-    /// The one-card rule shared by every continued-processing session.
     let analysisTaskArbiter: AnalysisContinuedTaskArbiterImpl
-    /// The Chapters & Summary continued-processing session: one app-wide
-    /// card, so a run can finish in the background.
     let analysisExecutionSession: AnalysisExecutionSession
     let adFreePass: EpisodeAdFreePassCoordinator
     let upNextQueue: UpNextQueueStore
@@ -89,9 +77,6 @@ final class OpenCastAppModel {
     let adFreePassPresentationOverride: EpisodeAdFreePassPresentation?
     let adFreePassNotificationCenter: any AdFreePassNotificationCenter
     private(set) var finishedPlaybackPresentation: FinishedPlaybackPresentation?
-    /// Tracked from the root lifecycle modifier. Completion notifications are
-    /// suppressed while active, and leaving active discards the session-only
-    /// Finished presentation.
     var isSceneActive = true {
         didSet {
             guard !isSceneActive, finishedPlaybackPresentation != nil else {
@@ -109,19 +94,11 @@ final class OpenCastAppModel {
         playback.currentEpisode != nil || finishedPlaybackPresentation != nil
     }
     var onboardingPresentationRequest = 0
-    /// The nuke sheet stays hoisted at the root so `resetAfterDataNuke()` can
-    /// swap it for onboarding in one transaction; Delete Data requests it here.
     var dataNukeConfirmationPresentationRequest = 0
-    /// Opens Settings at AI Services from anywhere; the root owns the tab,
-    /// the navigation paths and Now Playing.
     var aiServicesSettingsPresentationRequest = 0
     var lastPlaybackError: String?
     var lastPlaylistError: String?
-    /// The playlist the loaded episode was started from, or derived from the
-    /// queue row it was popped from; nil for any untagged start.
     private(set) var currentPlaylistSourceID: String?
-    /// Joined with the live playlist summary: a rename shows at once, and a
-    /// deleted playlist hides the source without touching the queue.
     var currentPlaylistSource: PlaylistPlaybackSource? {
         guard let currentPlaylistSourceID,
               let summary = playlists.playlists.first(where: { $0.playlistID == currentPlaylistSourceID })
@@ -163,7 +140,6 @@ final class OpenCastAppModel {
     var displayOnlySkipZones: [PlaybackSkipZone] {
         skipZones.displayOnlySkipZones
     }
-    /// Chapters for the loaded episode, resolved embedded → feed → generated.
     var currentEpisodeChapters: PlaybackChapterList {
         chapters.current
     }
@@ -185,15 +161,12 @@ final class OpenCastAppModel {
     /// queue accessory can key off it without ever preceding a restore.
     private(set) var hasRestoredPlaybackSurface = false
     @ObservationIgnored private(set) var playbackSurfaceRestorationCount = 0
-    @ObservationIgnored var playbackSurfaceRestorationObserver: ((Float) -> Void)?
     @ObservationIgnored var playbackProgressFlushObserver: (() -> Void)?
     @ObservationIgnored private var progressPersistenceTask: Task<Void, Never>?
     @ObservationIgnored private var progressBoundaryPersistenceTask: Task<Void, Never>?
     @ObservationIgnored private var listeningHistoryTask: Task<Void, Never>?
     @ObservationIgnored private var playbackPerformanceStateTask: Task<Void, Never>?
     @ObservationIgnored private let playbackRestorePreference = PlaybackRestorePreferenceStore()
-    /// Pending restore-key clear from the last playback teardown; tests
-    /// await it before inspecting the store.
     @ObservationIgnored private(set) var deferredPlaybackTeardownTask: Task<Void, Never>?
     /// Set by launch restore, cleared implicitly by drift: the flush guard
     /// compares against it so a never-played restore never persists its
@@ -201,7 +174,6 @@ final class OpenCastAppModel {
     @ObservationIgnored private var restoredUnplayedPlayback: (episodeID: String, position: TimeInterval)?
     @ObservationIgnored private let skipZones: PlaybackSkipZoneCoordinator
     @ObservationIgnored private let chapters: PlaybackChaptersCoordinator
-    // Internal for the `+DownloadSettings` extension.
     @ObservationIgnored let downloadCleanup: DownloadCleanupCoordinator
     @ObservationIgnored let autoDownloads: PodcastAutoDownloadCoordinator
     @ObservationIgnored private let appAttestSuspension: AppAttestSuspension
@@ -212,8 +184,6 @@ final class OpenCastAppModel {
     @ObservationIgnored private var importedSubscriptionsNotificationID = 0
     @ObservationIgnored private let unsubscribeSidecarCleanupOverride: ((String, [String], ModelContext) throws -> Void)?
     @ObservationIgnored private let transcriptAnalysisQueue: TranscriptAnalysisQueue
-    /// Playlists an earlier build kept on this device, copied into the synced
-    /// store by the first `ensureCoreStoresLoaded` and then dropped.
     @ObservationIgnored private var pendingLegacyLocalPlaylists: LegacyLocalPlaylistSnapshot?
     @ObservationIgnored private let playlistMigrationDefaults: UserDefaults
     @ObservationIgnored private let playlistCountSnapshots: PlaylistCountSnapshotStore
@@ -550,8 +520,7 @@ final class OpenCastAppModel {
         self.adAnalyses.onEpisodeStateChanged = { [weak self] episodeID in
             self?.skipZones.refreshIfCurrentEpisode(episodeID: episodeID)
         }
-        // Built here, after the analysis members it reads; a test that
-        // injected its own environment keeps it.
+        // Built here, after the analysis members it reads.
         if adAnalyses.runEnvironment == nil {
             adAnalyses.runEnvironment = EpisodeAdAnalysisLiveRunEnvironment(
                 routes: analysisRoutes,
@@ -735,9 +704,6 @@ final class OpenCastAppModel {
         await task.value
     }
 
-    /// Brings playlist rows changed behind the store (an iCloud import, a
-    /// repair pass) into memory, and drops the Siri donation group of each
-    /// playlist that left or was renamed.
     @discardableResult
     func reloadPlaylistsAfterSyncedChange(modelContext: ModelContext) -> PlaylistReloadChange {
         let change = playlists.reload(modelContext: modelContext)
@@ -792,8 +758,6 @@ final class OpenCastAppModel {
         return result
     }
 
-    /// Duplicate repair reported as the library activity. False when the
-    /// repair failed; the failure is the activity's.
     func repairSyncDuplicatesReportingActivity(modelContext: ModelContext) async -> Bool {
         syncStatus.beginLibraryActivity(.repairingDuplicates)
         await repairSyncDuplicates(modelContext: modelContext)
@@ -806,10 +770,6 @@ final class OpenCastAppModel {
         return true
     }
 
-    /// Reloads the library and its playlists from the store, then repairs
-    /// sync duplicates, each step reported as the library activity, and
-    /// reapplies the loaded episode's playback settings from the repaired
-    /// records. False when the reload or the repair failed.
     func reloadPersistedDataAndRepairDuplicates(modelContext: ModelContext) async -> Bool {
         syncStatus.beginLibraryActivity(.reloading)
 
@@ -847,10 +807,8 @@ final class OpenCastAppModel {
         }
     }
 
-    /// Everything playback reads before it can start correctly: transcripts and
-    /// ad analyses back the skip zones installed on load, and the auto-detect
-    /// decision on play. A CarPlay-only launch has no phone setup pass to load
-    /// them, so both surfaces share this one-shot.
+    /// Transcripts and ad analyses back the skip zones installed on load. A CarPlay-only launch has
+    /// no phone setup pass, so both surfaces share this one-shot.
     func ensurePlaybackDependenciesLoaded(modelContext: ModelContext) async {
         if let playbackDependenciesLoadTask {
             await playbackDependenciesLoadTask.value
@@ -883,10 +841,8 @@ final class OpenCastAppModel {
         await task.value
     }
 
-    /// CarPlay can be the first user-visible surface, so it needs the same
-    /// stale feed check the phone scene performs after its initial load. Keep
-    /// the network step out of playback hydration because Siri, App Intents,
-    /// and system actions share that short-lived path.
+    /// The stale-feed refresh stays out of playback hydration: Siri, App Intents and system actions
+    /// share that short-lived path.
     func ensureCarPlaySurfaceHydratedAndRefreshed(modelContext: ModelContext) async {
         await ensurePlaybackSurfaceHydrated(modelContext: modelContext)
         guard !Task.isCancelled else {
@@ -903,7 +859,6 @@ final class OpenCastAppModel {
 
         hasRestoredPlaybackSurface = true
         playbackSurfaceRestorationCount += 1
-        playbackSurfaceRestorationObserver?(playback.rate)
         startPlaybackProgressPersistence(modelContext: modelContext)
         startPlaybackPerformanceStateReporting()
         restorePreviousPlaybackIfAvailable(modelContext: modelContext)
@@ -1217,11 +1172,9 @@ final class OpenCastAppModel {
         unloadPlaybackDeferringBookkeeping(modelContext: modelContext)
     }
 
-    /// Unloads synchronously so the frame that follows already shows the
-    /// post-playback state, then clears the restore key and sweeps played
-    /// downloads one main-actor turn later: neither needs to land in that
-    /// frame, and neither may be lost on process death, so they stay on the
-    /// main actor instead of a background queue.
+    /// Unloads synchronously so the next frame shows the post-playback state. The restore-key clear
+    /// and played sweep wait one main-actor turn, not a background queue: neither may be lost on
+    /// process death.
     private func unloadPlaybackDeferringBookkeeping(modelContext: ModelContext) {
         playback.unload()
         guard deferredPlaybackTeardownTask == nil else {
@@ -1256,8 +1209,6 @@ final class OpenCastAppModel {
         return value
     }
 
-    /// Deletes through the store, then the playlist's Siri donation group;
-    /// a failed delete leaves the donations alone.
     @discardableResult
     func deletePlaylist(_ playlistID: String, modelContext: ModelContext) -> Bool {
         let didDelete = performPlaylistMutation { playlists.delete(playlistID, modelContext: modelContext) }
@@ -1267,8 +1218,6 @@ final class OpenCastAppModel {
         return didDelete
     }
 
-    /// Renames through the store, then drops the donation group that carries
-    /// the old name; the next play from the playlist donates the new one.
     @discardableResult
     func renamePlaylist(_ playlistID: String, to name: String, modelContext: ModelContext) -> Bool {
         let didRename = performPlaylistMutation { playlists.rename(playlistID, to: name, modelContext: modelContext) }
@@ -1398,10 +1347,7 @@ final class OpenCastAppModel {
         upNextQueue.items.count(where: { $0.sourcePlaylistID == playlistID })
     }
 
-    /// Unplayed, resolvable episodes a Download All would start. The download
-    /// menu's state is the truth: an in-flight download is excluded, since
-    /// restarting it would discard its progress, while paused, failed, and
-    /// missing-file downloads resume.
+    /// An in-flight download is excluded: restarting it would discard its progress.
     func playlistDownloadAllCandidates(_ playlistID: String) -> [EpisodeListItemSnapshot] {
         playlistPlaybackCandidates(playlistID).filter { downloadMenuState(for: $0) == .available }
     }
@@ -1429,9 +1375,8 @@ final class OpenCastAppModel {
         }
     }
 
-    /// Starts every Download All candidate. `DownloadStore` keeps only the
-    /// latest start failure, and a later successful start clears it, so the
-    /// failures are counted here and reported through the playlist alert.
+    /// `DownloadStore` keeps only the latest start failure and a later success clears it, so the
+    /// failures are counted here.
     @discardableResult
     func downloadAllPlaylistEpisodes(_ playlistID: String, modelContext: ModelContext) -> Bool {
         let candidates = playlistDownloadAllCandidates(playlistID)
@@ -1524,8 +1469,6 @@ final class OpenCastAppModel {
         return candidates
     }
 
-    /// Whether Play would start anything, without starting it: the router and
-    /// the Siri handler answer "nothing to play" before touching playback.
     func hasPlaylistPlaybackCandidates(_ playlistID: String) -> Bool {
         guard let summary = playlist(playlistID) else {
             return false
@@ -1585,16 +1528,13 @@ final class OpenCastAppModel {
         summary.ruleJSON ?? summary.rule?.encodedJSON() ?? ""
     }
 
-    /// The Episodes chip's definition of unplayed, which also counts a
-    /// position at the end as played, so a Played rule has nothing to play.
+    /// A position at the end counts as played too, so a Played rule has nothing to play.
     private func isSmartPlaylistCandidate(_ episode: EpisodeListItemSnapshot) -> Bool {
         !library.progressSummary(for: episode).isCompleted
     }
 
-    /// A completed download is the preferred source for any playback: it is
-    /// offline, byte-stable, and the copy that transcripts and ad analyses
-    /// describe. Dynamic enclosure URLs can return a different audio assembly
-    /// per request, so streaming is the fallback, not the default.
+    /// Dynamic enclosure URLs can return a different audio assembly per request, so a completed
+    /// download, the copy transcripts and ad analyses describe, wins over streaming.
     private func preferredPlaybackSource(for episodeID: String) -> EpisodePlaybackSource {
         guard let record = downloads.record(for: episodeID),
               record.state == .completed,
@@ -1620,11 +1560,8 @@ final class OpenCastAppModel {
         )
     }
 
-    /// Starts an episode from its transcript (a tapped line or the play
-    /// button), using the completed download only when its trusted byte
-    /// identity matches the transcript's recorded source hash. An unproven
-    /// local file or a fresh dynamic-stream response can be a different audio
-    /// assembly than the one transcribed, which no seek can realign.
+    /// Uses the download only when its trusted hash matches the transcript's source: a different
+    /// audio assembly cannot be realigned by any seek.
     func playEpisode(
         _ episode: EpisodeListItemSnapshot,
         at startPosition: TimeInterval?,
@@ -1669,9 +1606,8 @@ final class OpenCastAppModel {
         lastUnsubscribeErrorMessage = nil
         let podcastID = PodcastID(rawValue: feedURL)
         if playback.currentEpisode?.podcastID == podcastID {
-            // Unsubscribe keeps listening history by default, so the position
-            // since the last periodic flush must land before unload discards
-            // it. Pointless when the history is being cleared anyway.
+            // The position since the last periodic flush must land before unload discards it,
+            // unless the history is being cleared.
             if !clearListeningHistory {
                 _ = flushPlaybackProgress(modelContext: modelContext)
             }
@@ -1958,8 +1894,6 @@ final class OpenCastAppModel {
         transcriptions.deleteTranscript(episodeID: episodeID, modelContext: modelContext)
     }
 
-    /// The listener's Detect Ads: a run that needs the listener's own key
-    /// ends on the key screen.
     func analyzeEpisodeTranscript(_ document: EpisodeTranscriptDocument, modelContext: ModelContext) {
         adAnalyses.startAnalysis(
             transcript: document,
@@ -1975,15 +1909,10 @@ final class OpenCastAppModel {
 
     // MARK: - Chapters & Summary (transcript analysis)
 
-    /// Explicit episode-detail action for an already-transcribed episode —
-    /// the only way a new analysis starts; `TranscriptAnalysisQueue` owns
-    /// the eligibility checks and the single-flight drain.
     func generateChaptersAndSummary(episodeID: String, modelContext: ModelContext) {
         transcriptAnalysisQueue.generate(episodeID: episodeID, modelContext: modelContext)
     }
 
-    /// Resumes Chapters & Summary runs a background card expiry or a
-    /// relaunch interrupted, with their run ids.
     func resumeInterruptedTranscriptAnalyses(modelContext: ModelContext) {
         transcriptAnalysisQueue.resumeInterruptedRuns(modelContext: modelContext)
     }
@@ -2187,7 +2116,6 @@ final class OpenCastAppModel {
     @ObservationIgnored var isLowPowerModeEnabled: @MainActor () -> Bool = {
         ProcessInfo.processInfo.isLowPowerModeEnabled
     }
-    /// Stands in for `playback.state` in those decisions; tests only.
     @ObservationIgnored var unattendedQueueWorkPlaybackStateOverride: PlaybackState?
     @ObservationIgnored var unattendedQueueWorkObservationTask: Task<Void, Never>?
 
@@ -2379,12 +2307,10 @@ final class OpenCastAppModel {
         playback.seek(to: chapter.startTime, intent: .chapter)
     }
 
-    /// Awaits the in-flight skip-zone refresh, if any. Test hook.
     func waitForSkipZoneRefresh() async {
         await skipZones.waitForRefresh()
     }
 
-    /// Awaits the in-flight chapter refresh, if any. Test hook.
     func waitForChapterRefresh() async {
         await chapters.waitForRefresh()
     }
@@ -2393,10 +2319,6 @@ final class OpenCastAppModel {
         skipZones.undoLastAutoSkip()
     }
 
-    /// The scene-exit interrupt. The queue's own transcription for an item
-    /// nobody tapped runs on while the rule allows it and is otherwise held
-    /// to resume by itself; every other transcription (a manual item's, one
-    /// the queue joined, Generate, Improve) takes the plain interrupt.
     func interruptActiveTranscriptionForLifecycleExit(modelContext: ModelContext) {
         guard adFreePass.ownsUnattendedActiveTranscription else {
             transcriptionRequests.prepareForLifecycleExit(modelContext: modelContext)
@@ -2433,7 +2355,6 @@ final class OpenCastAppModel {
     /// session cancels the drain first, which is never a hold.
     func configureBackgroundSessionExpirations(modelContext: ModelContext) {
         adFreePassBackgroundSession.onExpiration = { [weak self] in
-            // The run stays resumable with the replies it kept.
             self?.adFreePass.cancelActiveAnalysisRun(reason: .expiration)
             self?.transcriptionRequests.prepareForLifecycleExit(modelContext: modelContext)
         }
@@ -2531,16 +2452,12 @@ final class OpenCastAppModel {
         guard let episode = playback.currentEpisode else {
             return false
         }
-        // A restored-but-never-touched episode sits at the smart-resume
-        // rewound position (3–20s behind the stored one). Persisting that
-        // would walk the synced resume point backward on every browse-only
-        // open/close cycle and generate a CloudKit export per app open.
+        // A restored, untouched episode sits at the smart-resume rewind. Persisting it would walk
+        // the synced resume point back on every browse-only open and export to CloudKit each time.
         if let restored = restoredUnplayedPlayback, restored.episodeID == episode.id.rawValue {
             if playback.state != .playing, abs(playback.position - restored.position) < 1.0 {
                 return false
             }
-            // Playback or a seek engaged the restored episode; every later
-            // flush persists normally.
             restoredUnplayedPlayback = nil
         }
 
@@ -2656,8 +2573,6 @@ final class OpenCastAppModel {
         await analysisPolicy.refreshIfDue()
     }
 
-    /// The provider `feature` runs on with the listener's key, or `nil` when
-    /// no saved key has an entry for it.
     func effectiveAnalysisProvider(for feature: AnalysisFeature) -> AnalysisProvider? {
         analysisProviderSelection.effectiveProvider(
             for: feature,
@@ -2666,9 +2581,6 @@ final class OpenCastAppModel {
         )
     }
 
-    /// Stops every analysis run that sends with the listener's key for
-    /// `provider`, right after the listener removed that key, and ends it as
-    /// needing a key; a trial run or a run on another provider goes on.
     func cancelAnalysisRuns(onProvider provider: AnalysisProvider) {
         if adAnalyses.activeDirectProvider == provider {
             adAnalyses.cancelActiveRun(reason: .keyRemoved)
@@ -2676,8 +2588,6 @@ final class OpenCastAppModel {
         transcriptAnalyses.cancelActiveRun(onProvider: provider)
     }
 
-    /// Shows the key screen for `feature`, with the trial status that
-    /// explains `reason`.
     func presentAnalysisKeyRequired(feature: AnalysisFeature, reason: AnalysisKeyRequiredReason) {
         analysisKeyRequired.present(
             feature: feature,
@@ -2694,8 +2604,6 @@ final class OpenCastAppModel {
         )
     }
 
-    /// The notice would be due if the trial service proves reachable, which
-    /// is not known yet.
     func isAnalysisKeyNoticeAwaitingReachability() -> Bool {
         analysisKeyNotice.isAwaitingReachability(
             hasSavedKey: analysisKeys.hasSavedKey,
@@ -2739,11 +2647,9 @@ final class OpenCastAppModel {
         dataNuke.clearError()
     }
 
-    /// Pre-nuke teardown the runner cannot own: request and install resets,
-    /// library invalidation, and the analysis-queue cancel — which must
-    /// precede the store nuke, because that nuke's cancel wakes a drain
-    /// suspended on the store's change stream that would otherwise start a
-    /// fresh network analysis mid-nuke.
+    /// The analysis-queue cancel must precede the store nuke: the nuke's cancel wakes a drain
+    /// suspended on the store's change stream, which would otherwise start a fresh network
+    /// analysis mid-nuke.
     private func prepareRuntimeForDataNuke() async {
         autoDownloads.cancelPendingWork()
         transcriptionRequests.resetForDataNuke()
@@ -2771,7 +2677,8 @@ final class OpenCastAppModel {
         let didSave = library.markEpisodePlayed(episode, modelContext: modelContext)
         _ = upNextQueue.remove(episodeID: episode.episodeID, modelContext: modelContext)
         if isCurrentEpisode(episode) {
-            // Mark Played is a playback command too, so unload even when persistence was already complete.
+            // Mark Played is a playback command too, so unload even when persistence was already
+            // complete.
             dismissNowPlayingAndDiscardFinishedPlayback()
             playback.unload()
             playbackRestorePreference.clear(modelContext: modelContext)
@@ -2840,9 +2747,8 @@ final class OpenCastAppModel {
         )
     }
 
-    /// Refetches the playing show's subscription before reapplying: the
-    /// fetch lays a speed another device saved over the live record the
-    /// library reads, which a plain reapply would miss.
+    /// The refetch lays a speed another device saved over the live record the library reads; a
+    /// plain reapply would miss it.
     func refreshCurrentPlaybackSettingsFromStore(modelContext: ModelContext) {
         if let feedURL = playback.currentEpisode?.podcastID.rawValue {
             let descriptor = FetchDescriptor<SubscriptionRecord>(
@@ -3114,11 +3020,8 @@ final class OpenCastAppModel {
     #endif
 
     private func resetRuntimeStateAfterDataNuke(modelContext: ModelContext) async {
-        // The unload must precede this method's first suspension: the row
-        // wipe has just run, and the unload's boundary flush sees no episode
-        // only because the playback snapshot is cleared first. Anything that
-        // suspends before it lets a periodic flush re-insert a progress row
-        // the wipe deleted (DataNukeRunner.run names the same invariant).
+        // The unload must precede this method's first suspension: the row wipe has just run, and a
+        // periodic flush during an earlier suspension would re-insert a progress row it deleted.
         dismissNowPlayingAndDiscardFinishedPlayback()
         playback.unload()
         // Also before the first suspension: a custom skip sound import that
@@ -3134,11 +3037,8 @@ final class OpenCastAppModel {
         playbackRestorePreference.resetAfterDataNuke()
         currentPlaylistSourceID = nil
         library.resetAfterDataNuke()
-        // The run journals go before any store reloads: every run has
-        // stopped, and a reload's recovery (a stranded run closed, a run
-        // whose usage never saved counted) would otherwise add a deleted
-        // run's tokens to the wiped usage, together with the totals the
-        // usage store still holds from before the wipe.
+        // The run journals go before any store reloads: a reload's recovery would otherwise count a
+        // deleted run's tokens into the wiped usage.
         analysisRuns.deleteAll()
         await downloads.load(modelContext: modelContext)
         listeningHistory.load(modelContext: modelContext)

@@ -1,9 +1,6 @@
 import Foundation
 import OpenCastCore
 
-/// Maps store state to the value models the CarPlay templates render. Every
-/// ordering, capping and marking decision lives here so the surface that has no
-/// UI-test bridge stays covered by plain unit tests.
 enum CarPlayBrowseModelBuilder {
     static func library(
         subscriptions: [SubscriptionRecord],
@@ -64,8 +61,6 @@ enum CarPlayBrowseModelBuilder {
         )
     }
 
-    /// The car's show list is the phone's show list: same episodes, same stored
-    /// filter and sort order, computed by the same model.
     static func episodes(
         forPodcastID podcastID: String,
         title: String,
@@ -215,9 +210,8 @@ enum CarPlayBrowseModelBuilder {
             limits: limits,
             continuationTitle: continuationTitle
         )
-        // Loading copy only reaches the screen while the list is empty, so a
-        // populated list is byte-identical before and after hydration settles
-        // and never spends a re-render on the transition.
+        // Loading copy shows only while the list is empty, so a populated list stays equal across
+        // hydration and costs no re-render.
         let isLoadingEmpty = isLoading && truncated.sections.isEmpty
 
         return CarPlayBrowseSnapshot(
@@ -246,9 +240,6 @@ enum CarPlayBrowseModelBuilder {
             return (Array(kept), nil)
         }
 
-        // A list with nowhere to push, or too short to hold both content and a
-        // marker, spends every slot on rows; the rest stay on the phone rather
-        // than costing the driver a visible row for a dead end.
         guard limits.allowsContinuation, limits.maximumItemCount > 1 else {
             return (sliced(kept, budget: limits.maximumItemCount).sections, nil)
         }
@@ -311,10 +302,8 @@ enum CarPlayBrowseModelBuilder {
             title: episode.title,
             detailText: detailText,
             artworkURL: episode.artworkURL,
-            // While an episode plays its progress record is rewritten every few
-            // seconds, and reading it would rebuild the car lists on that
-            // cadence for a bar the playing indicator already stands in for.
-            // Paused, nothing writes it, so the bar comes back.
+            // The progress record is rewritten every few seconds while playing; reading it then
+            // would rebuild the car lists on that cadence.
             playbackProgress: nowPlaying.isActivelyPlaying(episode.episodeID)
                 ? nil
                 : visibleProgress(for: episode, library: library),

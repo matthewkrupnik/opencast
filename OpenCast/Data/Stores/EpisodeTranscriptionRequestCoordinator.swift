@@ -281,9 +281,8 @@ final class EpisodeTranscriptionRequestCoordinator {
         }
     }
 
-    /// Fresh Generate runs follow the global preference. A resumable Whisper
-    /// record stays on Whisper even when Apple Speech is preferred so the
-    /// explicit Resume action preserves its checkpoint.
+    /// A resumable Whisper record stays on Whisper even when Apple Speech is preferred, so Resume
+    /// keeps its checkpoint.
     private func resolvePlan(
         for episode: EpisodeListItemSnapshot,
         requestID: UUID,

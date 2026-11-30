@@ -5,7 +5,6 @@ import SwiftUI
 /// the accessory: each row's fixed parts, its title at `titleFloor` and, in
 /// the wide row, the scrubber at `scrubberWidth`.
 nonisolated enum TabAccessoryRow: Equatable, Sendable {
-    /// A one-line title beside smaller artwork, for a narrow capsule.
     case dense
     /// The title over the show name, and play / pause.
     case standard
@@ -54,13 +53,11 @@ nonisolated enum TabAccessoryRow: Equatable, Sendable {
         }
     }
 
-    /// One row's expanded geometry. The inline accessory keeps its own.
     struct Metrics: Equatable, Sendable {
         let horizontalPadding: Double
         let verticalPadding: Double
         let artworkSide: Double
         let artworkTitleSpacing: Double
-        /// The gap between the title button and each control after it.
         let controlSpacing: Double
     }
 }

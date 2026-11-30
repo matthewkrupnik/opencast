@@ -11,8 +11,6 @@ enum TranscriptIntelligenceFeatureFlags {
     nonisolated static let isAskEnabled = true
 
     #if DEBUG
-    /// Lights the feature for one process regardless of `isEnabled`, so
-    /// device QA and UI tests keep working if the flag is ever turned off.
     nonisolated static let enableArgument = "--transcript-intelligence-enabled"
     nonisolated static let enableEnvironmentKey = "OPENCAST_TRANSCRIPT_INTELLIGENCE_ENABLED"
     nonisolated static let enableAskArgument = "--transcript-intelligence-ask-enabled"
@@ -28,7 +26,6 @@ enum TranscriptIntelligenceFeatureFlags {
         return isEnabled
     }
 
-    /// Ask needs the main flag as well; its override never lights Recap.
     nonisolated static var isAskEnabledForProcess: Bool {
         guard isEnabledForProcess else {
             return false

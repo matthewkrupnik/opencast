@@ -9,10 +9,7 @@ final class EpisodeProgressRecord {
     var duration: Double?
     var isPlayed: Bool = false
     var updatedAt: Date = Date()
-    /// Stable per-record identity so duplicate repair picks the same winner on
-    /// every device (smallest UUID wins); peers that chose opposite winners
-    /// used to cross-delete both copies. Records imported from builds that
-    /// predate the field carry "".
+    /// Never reassigned: duplicate repair keeps the smallest non-empty UUID on every device.
     var dedupeUUID: String = ""
 
     init(

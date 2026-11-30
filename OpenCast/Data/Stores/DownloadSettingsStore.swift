@@ -25,12 +25,10 @@ final class DownloadSettingsStore {
     private(set) var listGrouping = DownloadsListGrouping.flat
     private(set) var lastErrorMessage: String?
     private var keepLimitOverridesByPodcastID: [String: DownloadKeepLimit] = [:]
-    // Read only by the automatic download pass, never by a view.
     @ObservationIgnored private var watermarksByPodcastID: [String: Date] = [:]
 
     @ObservationIgnored private let save: (ModelContext) throws -> Void
 
-    /// `save` is the test seam for preference saves.
     init(save: @escaping (ModelContext) throws -> Void = { try $0.save() }) {
         self.save = save
     }
@@ -90,14 +88,11 @@ final class DownloadSettingsStore {
         autoDownloadPodcastIDs.contains(podcastID)
     }
 
-    /// Episodes released after this instant are the show's automatic
-    /// download candidates. Nil while the show is off, or when its watermark
-    /// row is missing.
+    /// Episodes released after this instant are the show's download candidates.
     func autoDownloadWatermark(forPodcastID podcastID: String) -> Date? {
         watermarksByPodcastID[podcastID]
     }
 
-    /// The show's own Keep Downloaded choice; nil follows the default.
     func keepLimitOverride(forPodcastID podcastID: String) -> DownloadKeepLimit? {
         keepLimitOverridesByPodcastID[podcastID]
     }
@@ -151,9 +146,7 @@ final class DownloadSettingsStore {
         return true
     }
 
-    /// Advances an enabled show's watermark. A failure is reported but
-    /// leaves any user-facing message alone on success: a pass runs on its
-    /// own, and must not clear an error the user has not read yet.
+    /// Runs unattended, so a success must not clear an error the user has not read yet.
     @discardableResult
     func setAutoDownloadWatermark(
         _ watermark: Date,

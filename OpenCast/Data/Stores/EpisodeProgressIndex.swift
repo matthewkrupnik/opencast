@@ -1,17 +1,8 @@
 import Foundation
 import SwiftData
 
-/// LibraryStore's in-memory projection of the synced progress table: the
-/// store-ordered record array plus the latest-record-per-episode map behind
-/// O(1) progress lookups. The fetch descriptor and the in-memory comparator
-/// live together here because `apply` relies on their sort keys agreeing —
-/// an inserted record must land exactly where the next refetch would put it.
-///
-/// The index only projects; every save, self-save credit, and the
-/// observation revision stay with EpisodeProgressWriter. Mutations return whether an
-/// episode's indexed record changed identity — the revision-bump condition;
-/// rows observe their SwiftData model directly, so same-instance refreshes
-/// owe no bump.
+/// Mutations return whether an episode's indexed record changed identity; rows observe their
+/// SwiftData model, so a same-instance refresh owes no revision bump.
 struct EpisodeProgressIndex {
     private(set) var records: [EpisodeProgressRecord] = []
     private var latestByEpisodeID: [String: EpisodeProgressRecord] = [:]
@@ -20,17 +11,12 @@ struct EpisodeProgressIndex {
         latestByEpisodeID[episodeID]
     }
 
-    /// Replaces the full record set (store-ordered, from
-    /// `allRecordsDescriptor`); returns whether any episode's indexed record
-    /// changed identity.
+    /// `newRecords` must be in `allRecordsDescriptor` order.
     mutating func replaceAll(_ newRecords: [EpisodeProgressRecord]) -> Bool {
         records = newRecords
         return rebuildLatestByEpisodeID()
     }
 
-    /// Re-seats one updated or inserted record in store order and indexes it
-    /// as its episode's latest; returns whether the indexed record changed
-    /// identity.
     mutating func apply(_ record: EpisodeProgressRecord) -> Bool {
         if let existingIndex = records.firstIndex(where: { $0 === record }) {
             records.remove(at: existingIndex)
@@ -118,8 +104,8 @@ struct EpisodeProgressIndex {
         records.insert(record, at: lowerBound)
     }
 
-    /// Mirrors `allRecordsDescriptor`'s sort keys, including nil durations
-    /// ordering before non-nil.
+    /// Must sort exactly as `allRecordsDescriptor` does, a nil duration first: `apply` inserts
+    /// a record where the next refetch would put it.
     private static func precedesInStore(
         _ lhs: EpisodeProgressRecord,
         _ rhs: EpisodeProgressRecord
@@ -148,7 +134,6 @@ struct EpisodeProgressIndex {
         }
     }
 
-    /// Deterministic same-instant tie-break for the latest-per-episode index.
     private static func precedesForIndex(
         _ lhs: EpisodeProgressRecord,
         _ rhs: EpisodeProgressRecord

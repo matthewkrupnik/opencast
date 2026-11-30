@@ -27,21 +27,18 @@ final class EpisodeAdFreePassCoordinator {
 
     @ObservationIgnored let cancellationSource: AdFreePassCancellationSource
     @ObservationIgnored private var passTask: Task<Void, Never>?
-    /// Ownership token for the running drain: bumped by startDrain and
-    /// reset() so a cancelled drain resuming after an await cannot mutate a
-    /// successor drain's queue state.
+    /// Bumped by each new drain and by `reset()`, so a cancelled drain resuming after an await
+    /// cannot touch its successor's queue state.
     @ObservationIgnored private var drainGeneration = 0
-    // Observed (not ignored) so pending-queue mutations — enqueue, drain,
-    // removePendingItem — invalidate views reading queueStatus/queueSnapshot.
+    // Observed, unlike its neighbours, so queue mutations invalidate the views that read it.
     private var entries: [QueueEntry] = []
     @ObservationIgnored private var lastPublishedStage: EpisodeAdFreePassStage?
     @ObservationIgnored private var activeTranscriptionEngine: AdFreePassTranscriptionEngine = .productDefault
     @ObservationIgnored private var activeTranscriptionModelIdentity: EpisodeTranscriptionModelIdentity?
     @ObservationIgnored private var stickyComputeProfile: OpenCastTranscriptionComputeProfile?
     @ObservationIgnored private var pausedForEnvironmentalInterrupt = false
-    /// The environmental pause holds an unattended item for the lifecycle
-    /// (nobody there to run it), not for a compute failure; only this kind
-    /// resumes once the work may run again without the app coming back.
+    /// A hold for the lifecycle, not for a compute failure: only this kind resumes without the app
+    /// coming back.
     @ObservationIgnored private var pausedForLifecycleHold = false
     /// The active item whose pass stops into a lifecycle hold, however its
     /// transcription then ends.
@@ -55,8 +52,7 @@ final class EpisodeAdFreePassCoordinator {
     @ObservationIgnored private let launchPreparationGate: @Sendable () async -> Void
     @ObservationIgnored var onStageChange: (@MainActor (EpisodeAdFreePassStage, AdFreePassQueueContext) -> Void)?
     @ObservationIgnored var onQueueTerminal: (@MainActor (AdFreePassQueueTerminalOutcome) -> Void)?
-    /// Shows the key screen for ad detection; called for each item the
-    /// listener started that ended needing a key, never for automatic ones.
+    /// Never called for an automatic item.
     @ObservationIgnored var onKeyRequired: (@MainActor (AnalysisKeyRequiredReason) -> Void)?
     @ObservationIgnored var isBackgroundProtected: @MainActor () -> Bool = { false }
     @ObservationIgnored var prefersAppleSpeech: @MainActor () -> Bool = { false }
@@ -88,14 +84,10 @@ final class EpisodeAdFreePassCoordinator {
         queueState == .pausedInterrupted && pausedForEnvironmentalInterrupt
     }
 
-    /// Paused with an item nobody tapped held at the head, to resume by
-    /// itself.
     var isHoldingUnattendedItem: Bool {
         isQueuePausedForEnvironmentalInterrupt && entries.first?.item.origin.isUnattended == true
     }
 
-    /// Whether the store's active transcription is one this queue started
-    /// for its active unattended item.
     var ownsUnattendedActiveTranscription: Bool {
         activeItem?.origin.isUnattended == true && ownsActiveTranscription
     }
@@ -359,8 +351,7 @@ final class EpisodeAdFreePassCoordinator {
         refreshSkipZones: @escaping @MainActor () async -> Int
     ) {
         let episodeID = episode.episodeID
-        // Only a manual start is the listener's; `presentsKeyScreen` is false
-        // when the app restarts one for them (an environmental resume).
+        // `presentsKeyScreen` is false when the app restarts a manual item itself.
         let isListenerStart = origin == .manual && presentsKeyScreen
 
         guard activeItem?.episodeID != episodeID else {
@@ -547,9 +538,7 @@ final class EpisodeAdFreePassCoordinator {
         ownedTranscription.transcriptions.interruptActiveJob(modelContext: modelContext, holdsForAutoResume: true)
     }
 
-    /// Resumes a lifecycle hold once its unattended item may run again. A
-    /// hold after a compute failure waits for the app, so a failing
-    /// background compute cannot loop.
+    /// A hold after a compute failure waits for the app, so failing background compute cannot loop.
     func resumeLifecycleHoldIfAllowed() {
         guard pausedForLifecycleHold, isHoldingUnattendedItem, allowsUnattendedWork() else {
             return
@@ -649,10 +638,6 @@ final class EpisodeAdFreePassCoordinator {
         cancelActiveAnalysisRun(reason: .listener)
     }
 
-    /// Stops the active item's device ad-detection run, on-device or a
-    /// cloud item's, so its sends stop with the pass: `.listener` ends the
-    /// run, `.expiration` keeps it resumable. A run the item is not waiting
-    /// on is left alone.
     func cancelActiveAnalysisRun(reason: EpisodeAdAnalysisCancelReason) {
         guard let activeEpisodeID,
               let activeAdAnalyses,
@@ -744,10 +729,7 @@ final class EpisodeAdFreePassCoordinator {
         let item: AdFreePassQueueItem
         let deps: PassDependencies
         var launchPreparation: Task<LaunchPreparationOutcome, Never>?
-        /// Whether the listener asked for this run: a manual start, a manual
-        /// re-tap or Resume. Only such a run opens the key screen when it
-        /// ends needing a key; automatic, restored and environmentally
-        /// resumed runs end silently, the reason shown on the queue.
+        /// True only for a run the listener asked for: a manual start, a re-tap or Resume.
         var presentsKeyScreen: Bool
     }
 
@@ -762,8 +744,6 @@ final class EpisodeAdFreePassCoordinator {
         case failed(message: String)
         case awaitingConsent
         case interrupted(environmental: Bool)
-        /// Ad detection needed the listener's own key; terminal for the
-        /// item, and the drain goes on.
         case keyRequired(AnalysisKeyRequiredReason)
         /// An unattended item stopped, or kept from starting, because it may
         /// not run now; it waits at the head and resumes by itself.
@@ -929,10 +909,8 @@ final class EpisodeAdFreePassCoordinator {
     }
 
     private func drainQueue(generation: Int) async {
-        // Whisper-perf E1: retain the loaded runtime across items within
-        // this drain only (items 2..n skip the ~4.4 s model load when the
-        // model + compute profile match). Ended on every drain exit path;
-        // failures, profile changes, and memory warnings drop it earlier.
+        // Keeps the loaded model across this drain's items, saving a ~4.4 s load each; it must end
+        // on every exit path.
         let retentionStore = entries.first?.deps.transcriptions
         retentionStore?.beginModelRetentionDrain()
         var endsRetentionOnExit = true
@@ -1062,11 +1040,8 @@ final class EpisodeAdFreePassCoordinator {
                 pausedForLifecycleHold = true
                 AdFreePassBackgroundRunLog.record("queue item held episodeID=\(entry.item.episodeID) hold=lifecycle")
                 endDrain(state: .pausedInterrupted, terminal: .interrupted)
-                // The listener may have pressed play again, or opened the
-                // app, while the transcription was still stopping. A resume
-                // starts the next drain, which opens its own retention, so
-                // this drain's retention ends first: ended afterwards, it
-                // would close the next drain's.
+                // End this drain's retention before a resume starts the next drain, which opens
+                // its own; ended afterwards, it would close the next drain's.
                 endsRetentionOnExit = false
                 await retentionStore?.endModelRetentionDrain()
                 resumeLifecycleHoldIfAllowed()
@@ -1130,9 +1105,7 @@ final class EpisodeAdFreePassCoordinator {
                 modelContext: deps.modelContext
             )
 
-            // A completed transcript of this download's bytes
-            // counts as done for the default path regardless of engine — skip
-            // engine resolution and resource setup entirely.
+            // A completed transcript of this download's bytes counts as done whatever its engine.
             let transcriptDocument: EpisodeTranscriptDocument
             if !deps.transcriptionEngine.isExplicitOverride,
                let reusableDocument = await reusableCompletedTranscriptDocument(
@@ -1248,15 +1221,9 @@ final class EpisodeAdFreePassCoordinator {
             return false
         }
 
-        // Answering for real means decoding + fingerprinting the full
-        // transcript document, which scales with episode length — done
-        // synchronously here it froze scrolling for every realized row with
-        // a completed analysis. The verdict is computed off-main once per
-        // (transcript, analysis) revision and cached; until it lands,
-        // readers see `false`, which only under-offers "Ads Detected" for
-        // the moments before a menu could actually be presented. Gates that
-        // must not double-run passes use
-        // `currentCompletedAnalysisVerdict` instead.
+        // Computed off the main actor and cached per record revision: fingerprinting here froze
+        // scrolling. Until it lands this reads `false`, so a gate that must not run a pass twice
+        // uses `currentCompletedAnalysisVerdict`.
         let transcriptStamp = transcriptRecord.updatedAt
         let analysisStamp = analysisRecord.updatedAt
         if let verdict = completedAnalysisVerdictsByEpisodeID[episodeID],
@@ -1273,8 +1240,6 @@ final class EpisodeAdFreePassCoordinator {
         return nil
     }
 
-    /// Definitive variant for no-double-run gates. A cache miss loads both
-    /// documents and fingerprints off the caller's actor.
     func currentCompletedAnalysisVerdict(
         for episodeID: String,
         transcriptions: EpisodeTranscriptionStore,
@@ -1402,11 +1367,8 @@ final class EpisodeAdFreePassCoordinator {
 
     // MARK: - Pass steps
 
-    /// A completed transcript is reused only while it is attached to the
-    /// trusted download: one made from other bytes could never align with
-    /// the download's playback, so its analysis would be wasted (D1). The
-    /// download can be removed or replaced while the document loads, so the
-    /// loaded document is held to it again.
+    /// Reused only while attached to the trusted download, checked again after the load because
+    /// the download can change meanwhile.
     private func reusableCompletedTranscriptDocument(
         for episodeID: String,
         transcriptions: EpisodeTranscriptionStore,
@@ -1435,9 +1397,6 @@ final class EpisodeAdFreePassCoordinator {
         return document
     }
 
-    /// Whether a transcript of the bytes `sourceFileSHA256` names is
-    /// attached to the episode's trusted download as it is now. A detached
-    /// one is logged.
     private func isTranscriptAttached(
         sourceFileSHA256: String,
         episodeID: String,
@@ -1457,9 +1416,7 @@ final class EpisodeAdFreePassCoordinator {
         return true
     }
 
-    /// Makes the episode's completed download trusted before the pass
-    /// decides anything. Each decision after it reads the download store
-    /// afresh: the download can change at every suspension.
+    /// Decisions after this read the download store afresh: it can change at every suspension.
     private func ensureTrustedDownload(
         for episode: EpisodeListItemSnapshot,
         downloads: DownloadStore,
@@ -1631,11 +1588,8 @@ final class EpisodeAdFreePassCoordinator {
                 ) {
                     return document
                 }
-                // Go round again only when the download moved during the
-                // load: the next turn no longer admits this record, and only
-                // the pass's own single transcription can make one it
-                // admits. A download that held still means the document is
-                // not the transcript its record describes.
+                // Loop only if the download moved during the load; if it held still, the document
+                // is not the transcript its record describes.
                 guard downloads.completedSourceIdentity(for: episode.episodeID)?.sha256 != admittedSourceSHA256 else {
                     throw EpisodeTranscriptionError.transcriptDocumentMissing
                 }
@@ -1782,8 +1736,7 @@ final class EpisodeAdFreePassCoordinator {
                 try await adAnalyses.waitForChange(after: analysisChangeSequence)
             }
         } catch let error as CancellationError {
-            // The store owns the run, not the pass: stop its sends with the
-            // pass. An expired card keeps the run resumable.
+            // The store owns the run, so stop its sends here; an expired card keeps it resumable.
             cancelActiveAnalysisRun(
                 reason: cancellationSource.lastCancellationReason == .sessionExpiration ? .expiration : .listener
             )
@@ -1791,8 +1744,7 @@ final class EpisodeAdFreePassCoordinator {
         }
     }
 
-    /// Every start is automatic for the store: the key screen shows once
-    /// per drain from the drain itself, whatever started the item.
+    /// The drain shows the key screen itself, so every start here is automatic for the store.
     private func startAnalysisOrThrowOnSecondAttempt(
         didStartAnalysis: inout Bool,
         transcriptDocument: EpisodeTranscriptDocument,
@@ -1824,8 +1776,6 @@ final class EpisodeAdFreePassCoordinator {
         publishAnalyzing(steps: analysisSteps(for: episodeID, adAnalyses: adAnalyses))
     }
 
-    /// How a pass reports a failed run: the card's copy for the kinds that
-    /// have it, or else what the run recorded.
     private func analysisPassFailure(
         episodeID: String,
         adAnalyses: EpisodeAdAnalysisStore,
@@ -1844,8 +1794,7 @@ final class EpisodeAdFreePassCoordinator {
         adAnalyses.analysisProgress(for: episodeID).map(EpisodeAdFreePassAnalysisSteps.init)
     }
 
-    /// Publishes the analyzing stage with the run's steps. A run that has
-    /// not counted its steps yet, or has just ended, keeps the steps shown.
+    /// Nil steps keep the steps already shown.
     private func publishAnalyzing(steps: EpisodeAdFreePassAnalysisSteps?) {
         if steps == nil, case .analyzing(.some) = lastPublishedStage {
             return
@@ -1853,8 +1802,6 @@ final class EpisodeAdFreePassCoordinator {
         setStage(.analyzing(steps: steps))
     }
 
-    /// Follows the store's step count while the pass waits on its run, so
-    /// the queue and the card move with each answered step.
     private func followAnalysisProgress(
         for episodeID: String,
         adAnalyses: EpisodeAdAnalysisStore
@@ -1874,8 +1821,6 @@ final class EpisodeAdFreePassCoordinator {
         }
     }
 
-    /// The item ends needing the listener's key: the card names the reason
-    /// and the drain goes on.
     private func keyRequiredOutcome(_ reason: AnalysisKeyRequiredReason, episodeID: String) -> PassOutcome {
         let message = EpisodePipelineState.analysisFailedMessage(for: EpisodeAnalysisFailureKind(keyRequired: reason))
         recordFailure(message, episodeID: episodeID)
@@ -1950,16 +1895,14 @@ final class EpisodeAdFreePassCoordinator {
             throw EpisodeTranscriptionError.missingDownloadedFile
         }
 
-        // After a classified cpuOnly fallback inside a protected
-        // drain, subsequent whisper items skip the doomed default attempt.
+        // After a cpuOnly fallback in a protected drain, later Whisper items start on CPU only.
         let initialComputeProfile: OpenCastTranscriptionComputeProfile =
             transcriptionPlan.runEngine == .whisper
                 ? (stickyComputeProfile ?? .backgroundSafe)
                 : .backgroundSafe
 
-        // A replacement keeps the prior transcript until it completes: a
-        // cancel or failure restores it, and an interruption restores it and
-        // keeps the partial to resume from (R5).
+        // A replacement keeps the prior transcript until it completes; an interrupted one also
+        // keeps its partial to resume from.
         let replacesCompletedTranscript = transcriptions.record(for: episode.episodeID)?.state == .completed
         let didStart = transcriptions.startTranscription(
             episode,
@@ -1980,19 +1923,13 @@ final class EpisodeAdFreePassCoordinator {
         }
     }
 
-    /// Work nobody is waiting on runs at `.utility`, the priority measured
-    /// stall-free beside playback; a manual item keeps the inherited one.
+    /// `.utility` is the priority measured stall-free beside playback.
     private static func transcriptionPriority(for origin: AdFreePassQueueOrigin?) -> TaskPriority? {
         origin?.isUnattended == true ? .utility : nil
     }
 
-    /// What the pass reports when its own transcription left the episode
-    /// still to transcribe. A replacement that stopped restored the prior
-    /// transcript, which reads `.ready` against the download: the store's
-    /// note says whether that stop was an interruption or a cancel, which
-    /// reads as a first transcription's cancel does, and otherwise the
-    /// failure it recorded says why. Built only when it is thrown, so the
-    /// cancel note is read once.
+    /// A stopped replacement restored the prior transcript, which reads `.ready`, so the store's
+    /// note says why. Build it only when it is thrown: reading the cancel note consumes it.
     private func secondAttemptError(
         for state: EpisodeTranscriptionJobState,
         episodeID: String,

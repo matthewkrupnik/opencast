@@ -47,11 +47,10 @@ nonisolated struct PlaylistRule: Codable, Hashable, Sendable {
     }
 }
 
-// The decoder lives in an extension so the primary declaration keeps the
-// memberwise initializer that `.default`, the rule chips and the tests use.
+// In an extension so the primary declaration keeps its memberwise initializer.
 nonisolated extension PlaylistRule {
-    /// `version` is required and must be 1; every other key falls back to
-    /// its property default, so `{"version":1}` stays readable.
+    /// Every key but `version` falls back to its property default, so `{"version":1}` stays
+    /// readable.
     init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let version = try container.decode(Int.self, forKey: .version)
@@ -161,7 +160,6 @@ nonisolated extension PlaylistRule {
         downloadedOnly && status == .all ? "arrow.down.circle" : status.systemImage
     }
 
-    /// Counts only the listed shows that are still subscribed.
     func showsTitle(subscribedPodcastIDs: Set<String>) -> String {
         guard let podcastIDs else {
             return "All Shows"
@@ -193,7 +191,6 @@ nonisolated extension PlaylistRule {
         Self.limitTitle(limit: limit)
     }
 
-    /// "Any Length", "Under 45 min", "Over 1 hr", "15–45 min".
     static func lengthTitle(minimumMinutes: Int?, maximumMinutes: Int?) -> String {
         switch (minimumMinutes, maximumMinutes) {
         case (nil, nil):
@@ -209,7 +206,6 @@ nonisolated extension PlaylistRule {
         }
     }
 
-    /// "Any Length", "Under 45 minutes", "Over 1 hour", "15 to 45 minutes".
     static func lengthAccessibilityTitle(minimumMinutes: Int?, maximumMinutes: Int?) -> String {
         switch (minimumMinutes, maximumMinutes) {
         case (nil, nil):
@@ -225,7 +221,6 @@ nonisolated extension PlaylistRule {
         }
     }
 
-    /// "Any Time", "Last 7 days", "Last Year".
     static func ageTitle(maximumAgeDays: Int?) -> String {
         guard let maximumAgeDays else {
             return "Any Time"
@@ -237,7 +232,6 @@ nonisolated extension PlaylistRule {
         return "Last \(days)"
     }
 
-    /// "No Limit", "25 episodes".
     static func limitTitle(limit: Int?) -> String {
         guard let limit else {
             return "No Limit"

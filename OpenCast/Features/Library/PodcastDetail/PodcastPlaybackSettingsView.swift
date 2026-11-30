@@ -106,8 +106,7 @@ struct PodcastPlaybackSettingsView: View {
         outroText = PodcastPlaybackDurationText.format(settings.skipOutroSeconds)
     }
 
-    /// A show with no saved speed starts from the global speed as it is
-    /// now, which may have changed since the sheet opened.
+    /// Reads the global speed now: it may have changed since the sheet opened.
     private func seedCustomSpeedFromGlobal(isOn: Bool) {
         guard isOn, appModel.library.podcastPlaybackRateOverride(forPodcastID: feedURL) == nil else {
             return

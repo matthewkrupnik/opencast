@@ -4,14 +4,10 @@ import OpenCastAnalysis
 import OpenCastAnalysisProviders
 import OpenCastTranscription
 
-/// The analysis policy the app runs under now, and the key pacers of this
-/// app session. Starts as the baked copy; `refreshIfDue()` adopts the
-/// loader's cached bundle, then fetches when due.
 @Observable
 final class AnalysisPolicySnapshotStore {
     private(set) var snapshot: AnalysisPolicySnapshot
-    /// One per app session; the analysis runs reuse it, so a rate limit one
-    /// run meets paces every later run on the same key.
+    /// One per app session, so a rate limit one run meets paces every later run on the same key.
     @ObservationIgnored let pacing: AnalysisKeyPacing
     @ObservationIgnored private let loader: AnalysisPolicyLoader?
 
@@ -31,7 +27,6 @@ final class AnalysisPolicySnapshotStore {
         AnalysisPolicySnapshotStore(loader: nil)
     }
 
-    /// UI tests and previews: a fixed snapshot that never fetches.
     static func fixed(_ snapshot: AnalysisPolicySnapshot) -> AnalysisPolicySnapshotStore {
         AnalysisPolicySnapshotStore(loader: nil, initial: snapshot)
     }

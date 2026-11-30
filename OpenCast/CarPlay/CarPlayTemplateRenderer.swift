@@ -2,8 +2,6 @@ import CarPlay
 import Foundation
 import SwiftUI
 
-/// Turns browse value models into CarPlay templates. Stateless: it paints from
-/// the warm artwork cache and reports which rows still need a real image.
 struct CarPlayTemplateRenderer {
     let artworkSizing: CarPlayArtworkSizing
 
@@ -174,9 +172,8 @@ struct CarPlayTemplateRenderer {
         }
     }
 
-    /// First paint comes from whatever is already in memory — a differently
-    /// sized cache entry is better than a blank row. Anything not already at the
-    /// car's exact size is reported for the staggered patch pass.
+    /// First paint takes any in-memory size, which beats a blank row. Anything not at the car's
+    /// exact size is reported for the patch pass.
     private func artwork(
         for artworkURL: String?,
         cacheKind: ArtworkCacheKind

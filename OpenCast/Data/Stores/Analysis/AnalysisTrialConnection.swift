@@ -33,8 +33,7 @@ nonisolated final class AnalysisTrialConnection: AnalysisTrialConnecting {
     }
 }
 
-/// UI tests route trial runs through the fixture transport; this exchange
-/// only stands in for the route and is never posted to.
+/// Stands in for the route only; it is never posted to.
 nonisolated struct AnalysisUITestTrialProxyExchange: AnalysisTrialProxyExchange {
     func post(
         path: String,

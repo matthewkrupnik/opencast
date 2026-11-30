@@ -29,8 +29,7 @@ final class PlaylistStore {
     }
 
     @ObservationIgnored var onPlaylistsChanged: (() -> Void)?
-    /// Smart playlist evaluations, keyed by the tokens each rule reads; the
-    /// app model fills it and this store drops entries with their playlists.
+    /// The app model fills it; this store drops entries with their playlists.
     @ObservationIgnored let smartEvaluations = SmartPlaylistEvaluationCache()
     @ObservationIgnored private let saveSyncedStore: (ModelContext) throws -> Void
     @ObservationIgnored private let now: () -> Date
@@ -38,8 +37,6 @@ final class PlaylistStore {
     /// reports whether its save committed.
     @ObservationIgnored private var stagedIdentityMigration: StagedIdentityMigration?
 
-    /// `saveSyncedStore` is the synced-store save (the self-save ledger in the
-    /// app); `now` is the test seam for deterministic timestamps.
     init(
         saveSyncedStore: @escaping (ModelContext) throws -> Void,
         now: @escaping () -> Date = { .now }
@@ -62,13 +59,9 @@ final class PlaylistStore {
         }
     }
 
-    /// Rereads the rows after something outside this store may have changed
-    /// them (an import, a repair pass) and publishes only on a difference.
-    ///
-    /// It never rolls back or drops a staged re-key: it wrote nothing, and the
-    /// context is shared with writers whose pending changes are not its own.
-    /// The full fetch is deliberate, since an identity re-key and a feed-move
-    /// rule rewrite leave `updatedAt` alone and a cheaper probe would miss them.
+    /// Never rolls back or drops a staged re-key: the context is shared with writers whose pending
+    /// changes are not its own. Fetches in full because an identity re-key or a feed-move rule
+    /// rewrite leaves `updatedAt` alone.
     @discardableResult
     func reload(modelContext: ModelContext) -> PlaylistReloadChange {
         let state: ListedState
@@ -193,9 +186,8 @@ final class PlaylistStore {
         }
     }
 
-    /// Stores a smart playlist's rule in its canonical form; an identical
-    /// rule is a no-op. A rule this build cannot read is never overwritten,
-    /// so an older app cannot clobber a newer version's rule.
+    /// A rule this build cannot read is never overwritten, so an older app cannot clobber a newer
+    /// version's rule.
     @discardableResult
     func setRule(
         _ rule: PlaylistRule,
@@ -254,9 +246,8 @@ final class PlaylistStore {
             for record in playlistRecords {
                 modelContext.delete(record)
             }
-            // Inserted even when memory listed the playlist and no row was
-            // left: another device may still hold rows, and the tombstone is
-            // what keeps the delete from being undone when they sync back.
+            // Inserted even when no row was left: another device may still hold rows, and the
+            // tombstone keeps the delete from being undone when they sync back.
             modelContext.insert(PlaylistTombstoneRecord(playlistID: playlistID, deletedAt: now()))
             try saveSyncedStore(modelContext)
             smartEvaluations.remove(playlistID)
@@ -377,16 +368,9 @@ final class PlaylistStore {
         return (Self.sorted(summaries, by: sortOrder), itemsByID, listed.needsRepair)
     }
 
-    /// The rows a duplicate repair pass would keep, found without changing
-    /// the store, so memory never lists a twin or a tombstoned row that the
-    /// next pass deletes, and a mutation never rewrites one. Twin groups and
-    /// tombstones follow `PlaylistSyncRepairer`: one row per `playlistID` and
-    /// per (`playlistID`, `episodeID`), the smallest `dedupeUUID` winning for
-    /// playlists and the newest `addedAt` for items, and rows with an empty
-    /// key standing alone. `itemRecords` arrive in the
-    /// store's item order and keep it. An item whose playlist is not listed is
-    /// left out: repair never deletes it, and it reappears once its playlist
-    /// row syncs in.
+    /// The rows the next repair pass would keep, found without changing the store, so memory never
+    /// lists a row that pass deletes. An item whose playlist is not listed stays out until that
+    /// playlist row syncs in.
     private func listedRows(
         playlistRecords: [PlaylistRecord],
         itemRecords: [PlaylistItemRecord],
@@ -453,8 +437,6 @@ final class PlaylistStore {
         return (listedPlaylists, listedItems, needsRepair)
     }
 
-    /// The copy `PlaylistSyncRepairer` keeps, or, when no copy carries an
-    /// identity, the freshest copy, whose content its fresh row carries.
     private static func listedPlaylist(in group: [PlaylistRecord]) -> PlaylistRecord? {
         PlaylistSyncRepairer.keptPlaylist(in: group)
             ?? group.min(by: PlaylistSyncRepairer.isFresherPlaylist)
@@ -521,8 +503,6 @@ final class PlaylistStore {
         )
     }
 
-    /// A smart row without stored JSON reads as the default rule; only a
-    /// stored rule that fails to decode is unreadable.
     private static func rule(for record: PlaylistRecord) -> PlaylistRule? {
         guard record.kind == .smart else {
             return nil
@@ -603,14 +583,9 @@ final class PlaylistStore {
 }
 
 extension PlaylistStore: EpisodeIdentitySidecarMigrating {
-    /// Stages the loaded items' re-key for the rows
-    /// `EpisodeIdentityMigrationApplier` rewrites in the same pass. Memory
-    /// only: the applier owns the rows and the save, and the staged state
-    /// is published by `finishEpisodeSidecarMigration` only once that save
-    /// has committed, so memory never runs ahead of storage. The collision
-    /// rule is the applier's, per playlist: a successor already present
-    /// drops the departed item instead of leaving two members for one
-    /// episode.
+    /// Memory only: `EpisodeIdentityMigrationApplier` owns the rows and the save, and the staged
+    /// state publishes only once that save commits. A successor already in a playlist drops the
+    /// departed item, matching the applier.
     func migrateEpisodeSidecars(
         from oldEpisodeID: String,
         to newEpisodeID: String,
@@ -645,11 +620,7 @@ extension PlaylistStore: EpisodeIdentitySidecarMigrating {
         stagedIdentityMigration = staged
     }
 
-    /// A smart rule names its shows by feed URL, so a moved subscription's
-    /// URL is swapped in every rule that lists it; otherwise the show would
-    /// silently drop out of the rule. Rows and loaded summaries follow the
-    /// episode re-key's staging, and `updatedAt` is untouched because a
-    /// re-key is not an edit. A rule this build cannot read is left alone.
+    /// Leaves `updatedAt` alone: a re-key is not an edit.
     func migrateFeedSidecars(
         from oldCanonicalFeedURL: String,
         to newCanonicalFeedURL: String,
@@ -697,8 +668,6 @@ extension PlaylistStore: EpisodeIdentitySidecarMigrating {
     }
 }
 
-/// The loaded state with a reconciliation's re-keys applied, held back until
-/// the reconciliation's save commits.
 private struct StagedIdentityMigration {
     var playlists: [PlaylistSummary]
     var itemsByPlaylistID: [String: [PlaylistItem]]

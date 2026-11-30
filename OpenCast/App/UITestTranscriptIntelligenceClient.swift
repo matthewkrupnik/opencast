@@ -2,12 +2,6 @@
 import Foundation
 import FoundationModels
 
-/// UI-test stand-in for the PCC client: eligibility comes from the launch
-/// environment, and an available client answers every structured turn with
-/// canned content: a recap or an answer (with a scripted tool exchange) that
-/// cites the seeded transcript's two lines, or playlist proposals over the
-/// episodes the prompt lists, so the sheets can render on a simulator whose
-/// own eligibility follows the host Mac.
 nonisolated final class UITestTranscriptIntelligenceClient: TranscriptIntelligenceModelClient {
     static let availabilityEnvironmentKey = "OPENCAST_UI_TEST_TRANSCRIPT_INTELLIGENCE_AVAILABILITY"
     /// `answerable` (default), `unanswerable`, or `unverified`.
@@ -67,7 +61,6 @@ nonisolated final class UITestTranscriptIntelligenceSession: TranscriptIntellige
         }
     }
 
-    /// What the seeded two-line transcript's search tool would have shown.
     private static let cannedToolExchange = TranscriptIntelligenceToolExchange(
         toolName: "searchTranscript",
         argumentsJSON: #"{"query": "welcome sponsor"}"#,

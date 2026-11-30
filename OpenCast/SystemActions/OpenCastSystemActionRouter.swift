@@ -8,9 +8,8 @@ final class OpenCastSystemActionRouter {
         self.appModel = appModel
     }
 
-    /// All system adapters join the same app-owned hydration task. Resolution
-    /// happens after the await so deletion during a cold launch cannot replay
-    /// a stale entity, and cancellation cannot start playback afterward.
+    /// Resolution happens after the hydration await, so a deletion during a cold launch cannot
+    /// replay a stale entity and cancellation cannot start playback afterward.
     func perform(_ action: OpenCastSystemAction, modelContext: ModelContext) async throws {
         try Task.checkCancellation()
         await appModel.ensurePlaybackSurfaceHydrated(modelContext: modelContext)

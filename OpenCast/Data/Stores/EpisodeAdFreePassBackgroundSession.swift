@@ -17,13 +17,11 @@ final class EpisodeAdFreePassBackgroundSession {
     private static let title = "Skip Promos & Ads"
     private static let consentSubtitle = "Needs your OK to download the speech model - open OpenCast."
     private static let creepInterval: Duration = .seconds(2)
-    /// The card's `Progress` counts this many units per point of the
-    /// 0...1000 scale, so a slow analyzing step moves on every creep tick
-    /// even when its slice is a few points wide or the queue is long.
+    /// `Progress` units per point of the 0...1000 scale, fine enough that a narrow slice still
+    /// moves on every creep tick.
     static let progressSubunitsPerUnit: Int64 = 1_000_000
 
     @ObservationIgnored private let scheduler: any AdFreePassContinuedTaskScheduling
-    @ObservationIgnored private let forceForegroundOnly: @MainActor () -> Bool
     @ObservationIgnored private let now: () -> Date
     private var state: State = .idle
     private var hasRegisteredLaunchHandler = false
@@ -49,11 +47,9 @@ final class EpisodeAdFreePassBackgroundSession {
 
     init(
         scheduler: any AdFreePassContinuedTaskScheduling = BGTaskSchedulerAdFreePassScheduler(),
-        forceForegroundOnly: @escaping @MainActor () -> Bool = EpisodeAdFreePassBackgroundSession.environmentForcesForegroundOnly,
         now: @escaping () -> Date = { .now }
     ) {
         self.scheduler = scheduler
-        self.forceForegroundOnly = forceForegroundOnly
         self.now = now
     }
 
@@ -65,8 +61,6 @@ final class EpisodeAdFreePassBackgroundSession {
         handle != nil && state == .running
     }
 
-    /// True while a run is submitted or live. Manual enqueues consult this so
-    /// appending to an armed queue never resubmits (one task per drain).
     var isArmed: Bool {
         state == .submitted || state == .running
     }
@@ -90,7 +84,7 @@ final class EpisodeAdFreePassBackgroundSession {
         let subtitle = Self.truncatedTitleText(episodeTitle)
         AdFreePassBackgroundRunLog.record("arm episodeTitle=\(episodeTitle) subtitle=\(subtitle)")
         AdFreePassBackgroundEnvironmentSnapshot.record(reason: "arm")
-        guard !forceForegroundOnly() else {
+        guard !Self.environmentForcesForegroundOnly() else {
             state = .foregroundOnly
             AdFreePassBackgroundRunLog.record("arm foregroundOnly reason=debugForced")
             return
@@ -113,8 +107,6 @@ final class EpisodeAdFreePassBackgroundSession {
         }
     }
 
-    /// A GPU-required submission retries once
-    /// without GPU before the caller degrades to foreground-only.
     private func submitRequest(subtitle: String, requiresGPU: Bool) throws {
         do {
             try scheduler.submit(
@@ -171,9 +163,7 @@ final class EpisodeAdFreePassBackgroundSession {
         apply(newStage, to: handle)
     }
 
-    /// Queue-terminal events are coordinator-driven: mid-queue
-    /// per-episode completions and failures are progress only; this is the
-    /// single place a run ends.
+    /// The only place a run ends; per-episode completions and failures are progress only.
     func noteQueueTerminal(_ outcome: AdFreePassQueueTerminalOutcome) {
         AdFreePassBackgroundRunLog.record("queue terminal noted outcome=\(outcome)")
 

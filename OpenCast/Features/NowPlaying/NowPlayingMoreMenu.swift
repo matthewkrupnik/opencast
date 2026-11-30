@@ -1,13 +1,10 @@
 import SwiftUI
 
 struct NowPlayingMoreMenu: View {
-    /// The cached snapshot of the current episode, for sharing; nil when the
-    /// episode is neither cached nor downloaded.
     let episode: EpisodeListItemSnapshot?
     let hasTranscript: Bool
     let canShowDescription: Bool
     let canShowShow: Bool
-    /// The name of the playlist playback came from; nil when there is none.
     let playlistSourceName: String?
     /// Whether Add Note and Private Notes appear; follows the Playback
     /// setting for private notes, so a listener who hasn't opted in sees

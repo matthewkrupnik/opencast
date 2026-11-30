@@ -122,8 +122,6 @@ enum SmartPlaylistEvaluator {
         return episodes
     }
 
-    /// The first index whose episode `episode` precedes, found by binary
-    /// search over the already-ordered buffer.
     private static func insertionIndex(
         of episode: EpisodeListItemSnapshot,
         in episodes: [EpisodeListItemSnapshot],

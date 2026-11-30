@@ -8,8 +8,6 @@ struct EpisodeChaptersSummaryControlsCard: View {
     enum Presentation: Equatable {
         case ready
         case running
-        /// The feed declares `podcast:chapters`: creator metadata wins, so
-        /// generation is not offered and the card explains why.
         case creatorChaptersAvailable
     }
 

@@ -21,9 +21,6 @@ struct EpisodeTranscriptionPlanResolver {
     /// whose window checkpoints survive revocation.
     var prefersRevocationDurableEngine = false
 
-    /// Throws `EpisodeTranscriptionError.missingSpeechModel` when the
-    /// resolution lands on whisper and no model is installed — callers route
-    /// that into the existing model-consent/install flow and re-resolve.
     func resolve(
         requestedEngine: AdFreePassTranscriptionEngine,
         podcastLanguageCode: String?

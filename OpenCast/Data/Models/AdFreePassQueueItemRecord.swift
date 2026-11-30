@@ -1,8 +1,7 @@
 import Foundation
 import SwiftData
 
-/// Device-local persistence for pending ad-free pass queue items. Never
-/// synced; registered only in the local SwiftData configuration.
+/// Device-local: registered only in the local SwiftData configuration, never synced.
 @Model
 final class AdFreePassQueueItemRecord {
     var episodeID: String = ""

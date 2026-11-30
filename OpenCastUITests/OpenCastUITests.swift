@@ -4497,23 +4497,6 @@ final class OpenCastUITests: XCTestCase {
     }
 
     @MainActor
-    func testAddPodcastRSSClipboardPrefillScreenshots() throws {
-        // On iOS 27.2 the Add menu keeps the app from idling, so XCUITest
-        // waits its full 60 s before each tap; this test opens it twice.
-        executionTimeAllowance = 600
-        try verifyAddPodcastRSSClipboardPrefill(
-            forcesDarkMode: true,
-            forcesLightMode: false,
-            screenshotName: "add_podcast_rss_clipboard_dark"
-        )
-        try verifyAddPodcastRSSClipboardPrefill(
-            forcesDarkMode: false,
-            forcesLightMode: true,
-            screenshotName: "add_podcast_rss_clipboard_light"
-        )
-    }
-
-    @MainActor
     func testSeededLightNowPlayingScreenshot() throws {
         let app = makeSeededApp(forcesDarkMode: false, forcesLightMode: true)
         app.launch()
@@ -4743,35 +4726,6 @@ final class OpenCastUITests: XCTestCase {
             NSPredicate(format: "label BEGINSWITH %@", "Skip Forward")
         ).firstMatch.exists)
         attachSmokeScreenshot(named: "mini_player_accessibility_xxxl")
-    }
-
-    @MainActor
-    private func verifyAddPodcastRSSClipboardPrefill(
-        forcesDarkMode: Bool,
-        forcesLightMode: Bool,
-        screenshotName: String
-    ) throws {
-        let pastedFeedURL = "https://example.com/feed.xml"
-        let app = makeSeededApp(
-            forcesDarkMode: forcesDarkMode,
-            forcesLightMode: forcesLightMode
-        )
-        app.launchEnvironment["OPENCAST_TEST_CLIPBOARD_STRING"] = pastedFeedURL
-        app.launch()
-
-        openLibrary(in: app)
-        tapAddPodcastButton(in: app)
-
-        assertExists(app.staticTexts["Add Podcast"], named: "Add Podcast title")
-        let feedURLField = app.textFields["RSS Feed URL"]
-        assertExists(feedURLField, named: "RSS Feed URL text field")
-        XCTAssertEqual(feedURLField.value as? String, pastedFeedURL)
-        assertExists(app.staticTexts["Paste from Clipboard"], named: "Paste from Clipboard card")
-        assertExists(app.buttons["Subscribe"], named: "Subscribe button")
-        attachSmokeScreenshot(named: screenshotName)
-
-        app.buttons["Cancel"].tap()
-        app.terminate()
     }
 
     @MainActor

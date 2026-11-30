@@ -1,7 +1,5 @@
 import Foundation
 
-/// The single primary action a pipeline card offers. The view routes each
-/// case to the matching store/model call.
 enum EpisodePipelineAction: Equatable {
     case cancelPass
     case cancelDownload

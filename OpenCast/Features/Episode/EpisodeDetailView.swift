@@ -5,7 +5,6 @@ import SwiftData
 import SwiftUI
 
 struct EpisodeDetailView: View {
-    /// Between the page's sections, and above the tab accessory at the end.
     nonisolated static let contentSpacing = 24.0
 
     @Environment(OpenCastAppModel.self) private var appModel
@@ -24,8 +23,7 @@ struct EpisodeDetailView: View {
     @State private var adSection = EpisodeAdAnalysisSectionModel()
     @State private var chaptersSection = EpisodeChaptersSummarySectionModel()
     @State private var embeddedChapters: [EpisodeChapter] = []
-    /// The `embeddedChaptersLoadKey` whose read has landed: an empty
-    /// `embeddedChapters` alone cannot tell "none" from "not read yet".
+    /// An empty `embeddedChapters` alone cannot tell "none" from "not read yet".
     @State private var embeddedChaptersLoadedKey: String?
     @State private var publisherSection = EpisodePublisherChaptersSectionModel()
     @State private var privateNotes: [EpisodeNoteRecord] = []
@@ -200,9 +198,8 @@ struct EpisodeDetailView: View {
         let analysis = adSection.jobState(forKey: adAnalysisKey)
         let hasCurrentAnalysis = adSection.hasCurrentAnalysis(forKey: adAnalysisKey, episodeID: episode.episodeID)
         let zoneTiers = adSection.zoneTiers(forKey: adAnalysisKey, episodeID: episode.episodeID)
-        // Coarse pipeline state (no live byte progress) drives column
-        // presence/animation; the per-tick progress reads live in the leaf
-        // sections below so ticks never re-evaluate this whole column.
+        // No live byte progress here: the leaf sections below read it, so download ticks never
+        // re-evaluate this whole column.
         let pipelineState = EpisodePipelineState.make(
             episodeID: episode.episodeID,
             queueStatus: appModel.adFreePass.queueStatus(for: episode.episodeID),
@@ -270,21 +267,9 @@ struct EpisodeDetailView: View {
                     seekToTimestamp(timestamp, episode: episode)
                 }
 
-                // Chapter source priority: embedded in the audio file, then
-                // the feed's chapters document, then generated, then a
-                // timestamp list in the show notes. Creator chapters win
-                // when they exist (D3): a feed declaration hides the
-                // generated cards and the Generate offer unless its document
-                // was read and held nothing usable. Until the publisher load
-                // lands the bare declaration stands in, so Generate never
-                // flickers in ahead of a slow fetch. The rule applies at
-                // render time too: an analysis generated before the
-                // declaration reached the cache stops rendering once a feed
-                // refresh reveals it. Show-notes chapters never affect
-                // generation; they render only once every source above them
-                // has settled without chapters (`ShowNotesChaptersCardRule`),
-                // and a declared document that could not be read does not
-                // hide them.
+                // Chapter sources in priority order: embedded, the feed's document, generated, show
+                // notes. Until the publisher load lands, the bare feed declaration suppresses
+                // generation, so Generate never flickers in ahead of a slow fetch.
                 if !displayedEmbeddedChapters.isEmpty {
                     EpisodeChaptersCard(chapters: displayedEmbeddedChapters, source: .embedded) { chapter in
                         seekToTimestamp(chapter.startTime, episode: episode)
@@ -355,11 +340,8 @@ struct EpisodeDetailView: View {
                     .frame(maxWidth: .infinity)
                 }
 
-                // Generation stays below the show notes, out of the way — the
-                // app is a podcast listener first. The !showsGeneratedCards
-                // gate keeps the old if/else mutual exclusivity: the controls
-                // presentation maps a completed analysis to .ready, which
-                // must not re-offer Generate under the rendered cards.
+                // The controls map a completed analysis to .ready, so without this gate Generate
+                // would be offered again under the rendered cards.
                 if !showsGeneratedCards,
                    let controlsPresentation = chaptersSummaryControlsPresentation(
                        for: episode,
@@ -540,9 +522,8 @@ struct EpisodeDetailView: View {
     }
 
     private func updateTextContent(for episode: EpisodeListItemSnapshot?) async {
-        // The task key deliberately includes isNowPlayingPresented (defer
-        // while covered, refresh on dismissal); the identity memo makes that
-        // refresh a cache hit when the content is unchanged.
+        // The task key includes isNowPlayingPresented, so this re-runs on each dismissal; the
+        // identity memo makes that a cache hit when nothing changed.
         let identity = TextContentIdentity(
             episodeID: episode?.episodeID,
             transcriptCompletedAt: completedTranscriptUpdatedAt(for: episode?.episodeID)
@@ -649,9 +630,8 @@ struct EpisodeDetailView: View {
             return
         }
 
-        // Chapter times are exact only against the transcribed audio asset;
-        // a dynamic enclosure can be a different assembly offset by tens of
-        // seconds. Same verdict ladder as the transcript view's playFrom.
+        // Chapter times are exact only against the transcribed audio asset; a dynamic enclosure
+        // can be a different assembly offset by tens of seconds.
         if appModel.playback.currentEpisode?.id.rawValue == episode.episodeID {
             let downloadRecord = appModel.downloads.record(for: episode.episodeID)
             let alignment = TranscriptSourceAlignment.resolve(
@@ -662,8 +642,7 @@ struct EpisodeDetailView: View {
             )
             switch alignment {
             case .verified, .mismatched(canSwitchToTranscribedCopy: false):
-                // Verified: exact seek. No matched copy anywhere: explicit
-                // best-effort jump — a restart could not land closer.
+                // No matched copy anywhere: seek best-effort, as a restart could not land closer.
                 appModel.playback.seek(to: chapter.startTime, intent: .scrub)
                 if appModel.playback.state != .playing {
                     appModel.playback.play()
@@ -730,9 +709,7 @@ private struct TextContentIdentity: Equatable {
     let transcriptCompletedAt: Date?
 }
 
-/// Reads live download byte progress in its own body so per-tick progress
-/// publishes (many per download) re-evaluate this bar alone, never the
-/// detail column above it.
+/// Reads live byte progress in its own body, so download ticks re-evaluate this bar alone.
 private struct EpisodeDetailActionBarSection: View {
     @Environment(OpenCastAppModel.self) private var appModel
 
@@ -763,9 +740,7 @@ private struct EpisodeDetailActionBarSection: View {
     }
 }
 
-/// Reads live download byte progress in its own body so per-tick progress
-/// publishes re-evaluate this card alone, never the detail column above it.
-/// Presence is decided by the parent's coarse (progress-free) state.
+/// Reads live byte progress in its own body, so download ticks re-evaluate this card alone.
 private struct EpisodeDetailPipelineSection: View {
     @Environment(OpenCastAppModel.self) private var appModel
 
