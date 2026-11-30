@@ -49,8 +49,14 @@ public final class AVFoundationPlaybackController {
     public private(set) var skipForwardInterval: TimeInterval = PlaybackSkipInterval.forward
     public private(set) var playbackDiagnosticsText = ""
 
-    /// Replaced after a media services reset; see `replacePlayer()`.
     @ObservationIgnored private var player = AVPlayer()
+    /// Set when media services reset under the player, until it is replaced: an orphaned
+    /// player never readies another item.
+    @ObservationIgnored private var isPlayerOrphaned = false
+    /// Reads the item too: its failure can be waiting behind the main-actor hop of its callback.
+    private var needsNewPlayer: Bool {
+        isPlayerOrphaned || PlaybackFailureRecoveryPolicy.isMediaServicesReset(player.currentItem?.error)
+    }
     @ObservationIgnored private let mediaSession: SystemPlaybackMediaSession
     @ObservationIgnored private var timeObserver: PlayerTimeObserver?
     @ObservationIgnored private var outroBoundaryObserver: PlayerTimeObserver?
@@ -58,8 +64,8 @@ public final class AVFoundationPlaybackController {
     @ObservationIgnored private var skipZoneBoundaryObservers: [PlayerTimeObserver] = []
     @ObservationIgnored private var currentItemObservationGeneration = 0
     @ObservationIgnored private var mediaClockObservers: [UUID: PlayerTimeObserver] = [:]
-    @ObservationIgnored private var mediaClockContinuations: [UUID: AsyncStream<PlaybackMediaClockSample>.Continuation] = [:]
     @ObservationIgnored private var mediaClockIntervals: [UUID: TimeInterval] = [:]
+    @ObservationIgnored private var mediaClockContinuations: [UUID: AsyncStream<PlaybackMediaClockSample>.Continuation] = [:]
     @ObservationIgnored private var currentItemEndObserver: NSObjectProtocol?
     @ObservationIgnored private var currentItemPlaybackStalledObserver: NSObjectProtocol?
     @ObservationIgnored private var currentItemFailedToPlayToEndObserver: NSObjectProtocol?
@@ -234,6 +240,9 @@ public final class AVFoundationPlaybackController {
         }
 
         playbackIntentRevision &+= 1
+        if needsNewPlayer {
+            installNewPlayer()
+        }
         removeCurrentItemObservations()
         playbackPositionProtection.clear()
         voiceBoostTrackLoadTask?.cancel()
@@ -743,6 +752,7 @@ public final class AVFoundationPlaybackController {
         isPlaybackRequested = false
         shouldResumeAfterInterruption = false
         invalidateAudioSessionActivation()
+        isPlayerOrphaned = needsNewPlayer
         removeCurrentItemObservations()
         voiceBoostTrackLoadTask?.cancel()
         voiceBoostTrackLoadTask = nil
@@ -1042,7 +1052,7 @@ public final class AVFoundationPlaybackController {
         )
         mediaClockContinuations[id] = continuation
         mediaClockIntervals[id] = interval
-        addMediaClockObserver(id)
+        installMediaClockObserver(id, interval: interval, continuation: continuation)
         continuation.onTermination = { [weak self] _ in
             Task { @MainActor [weak self] in
                 self?.removeMediaClockClient(id)
@@ -1053,28 +1063,6 @@ public final class AVFoundationPlaybackController {
             continuation.yield(sample)
         }
         return stream
-    }
-
-    private func addMediaClockObserver(_ id: UUID) {
-        guard let interval = mediaClockIntervals[id],
-              let continuation = mediaClockContinuations[id]
-        else {
-            return
-        }
-
-        mediaClockObservers[id] = PlayerTimeObserver(token: player.addPeriodicTimeObserver(
-            forInterval: CMTime(seconds: interval, preferredTimescale: 600),
-            queue: .main
-        ) { [weak self] _ in
-            // AVPlayer invokes this callback on the explicitly supplied main
-            // queue, so avoid allocating a MainActor hop at display cadence.
-            MainActor.assumeIsolated {
-                guard let self, let sample = self.currentMediaClockSample() else {
-                    return
-                }
-                continuation.yield(sample)
-            }
-        })
     }
 
     var mediaClockClientCount: Int {
@@ -1111,11 +1099,31 @@ public final class AVFoundationPlaybackController {
         )
     }
 
+    private func installMediaClockObserver(
+        _ id: UUID,
+        interval: TimeInterval,
+        continuation: AsyncStream<PlaybackMediaClockSample>.Continuation
+    ) {
+        mediaClockObservers[id] = PlayerTimeObserver(token: player.addPeriodicTimeObserver(
+            forInterval: CMTime(seconds: interval, preferredTimescale: 600),
+            queue: .main
+        ) { [weak self] _ in
+            // AVPlayer invokes this callback on the explicitly supplied main
+            // queue, so avoid allocating a MainActor hop at display cadence.
+            MainActor.assumeIsolated {
+                guard let self, let sample = self.currentMediaClockSample() else {
+                    return
+                }
+                continuation.yield(sample)
+            }
+        })
+    }
+
     private func removeMediaClockClient(_ id: UUID) {
         if let observer = mediaClockObservers.removeValue(forKey: id) {
             player.removeTimeObserver(observer.token)
         }
-        mediaClockIntervals.removeValue(forKey: id)
+        mediaClockIntervals[id] = nil
         mediaClockContinuations.removeValue(forKey: id)?.finish()
     }
 
@@ -1127,24 +1135,27 @@ public final class AVFoundationPlaybackController {
         observePlayerTimeControlStatus()
     }
 
-    /// After a media services reset the old AVPlayer never plays again, and
-    /// Apple requires recreating AVFoundation objects. Callers rebuild the
-    /// current item on the new player.
-    private func replacePlayer() {
+    /// Every observer token belongs to the player that issued it, so each comes off the old
+    /// player before the swap and goes onto the new one after it.
+    private func installNewPlayer() {
+        forgetLostAudioSession()
         removeCurrentItemObservations()
         for observer in mediaClockObservers.values {
             player.removeTimeObserver(observer.token)
         }
         mediaClockObservers.removeAll()
         playerTimeControlStatusObservation?.invalidate()
-        playerTimeControlStatusObservation = nil
         player.pause()
         player.replaceCurrentItem(with: nil)
 
         player = AVPlayer()
+        isPlayerOrphaned = false
         configurePlayer()
-        for id in mediaClockContinuations.keys {
-            addMediaClockObserver(id)
+        for (id, interval) in mediaClockIntervals {
+            guard let continuation = mediaClockContinuations[id] else {
+                continue
+            }
+            installMediaClockObserver(id, interval: interval, continuation: continuation)
         }
         recordDiagnosticsEvent("replaced player")
     }
@@ -1155,6 +1166,17 @@ public final class AVFoundationPlaybackController {
 
     var currentItemForTesting: AVPlayerItem? {
         player.currentItem
+    }
+
+    private func replacePlayerKeepingCurrentEpisode() {
+        installNewPlayer()
+        guard snapshot.currentEpisode != nil, rebuildCurrentItem() else {
+            return
+        }
+        if !isPlaybackRequested {
+            snapshot.state = .paused
+            publishPlaybackState()
+        }
     }
 
     private func observePlayerTimeControlStatus() {
@@ -1319,14 +1341,10 @@ public final class AVFoundationPlaybackController {
     }
 
     func handleAudioSessionMediaServicesWereReset() {
-        invalidateAudioSessionActivation()
-        isAudioSessionActive = false
-        dropAutoSkipCue()
-        invalidatePreviewCue(sessionLost: true)
         recordDiagnosticsEvent("audio session media services reset")
-        replacePlayer()
+        replacePlayerKeepingCurrentEpisode()
 
-        guard snapshot.currentEpisode != nil, rebuildCurrentItem() else {
+        guard isPlaybackRequested, snapshot.currentEpisode != nil else {
             return
         }
 
@@ -1338,10 +1356,7 @@ public final class AVFoundationPlaybackController {
             isPlaybackRequested: isPlaybackRequested,
             state: snapshot.state
         )
-        invalidateAudioSessionActivation()
-        isAudioSessionActive = false
-        dropAutoSkipCue()
-        invalidatePreviewCue(sessionLost: true)
+        forgetLostAudioSession()
         guard snapshot.currentEpisode != nil else {
             isPlaybackRequested = false
             player.pause()
@@ -1350,6 +1365,13 @@ public final class AVFoundationPlaybackController {
         }
         pause(reason: "audio session interruption began")
         shouldResumeAfterInterruption = recordedResumeIntent
+    }
+
+    private func forgetLostAudioSession() {
+        invalidateAudioSessionActivation()
+        isAudioSessionActive = false
+        dropAutoSkipCue()
+        invalidatePreviewCue(sessionLost: true)
     }
 
     func handleAudioSessionInterruptionEnded(shouldResume: Bool) {
@@ -1912,6 +1934,9 @@ public final class AVFoundationPlaybackController {
         guard snapshot.currentEpisode != nil else {
             return false
         }
+        if needsNewPlayer {
+            return true
+        }
         if case .failed = snapshot.state {
             return true
         }
@@ -1930,6 +1955,9 @@ public final class AVFoundationPlaybackController {
             return false
         }
 
+        if needsNewPlayer {
+            installNewPlayer()
+        }
         removeCurrentItemObservations()
         playbackPositionProtection.clear()
         voiceBoostTrackLoadTask?.cancel()
@@ -1961,7 +1989,7 @@ public final class AVFoundationPlaybackController {
     }
 
     func handleCurrentItemFailed(error: (any Error)?) async {
-        guard let playerItem = player.currentItem else {
+        guard let playerItem = player.currentItem, !recoverFromMediaServicesResetIfNeeded(error: error) else {
             return
         }
 
@@ -1969,10 +1997,37 @@ public final class AVFoundationPlaybackController {
     }
 
     private func handleFailedCurrentItem(_ playerItem: AVPlayerItem, error: (any Error)?) {
+        guard !recoverFromMediaServicesResetIfNeeded(error: error) else {
+            return
+        }
         let generation = currentItemObservationGeneration
         Task { [weak self] in
             await self?.handleFailedItem(playerItem, error: error, generation: generation)
         }
+    }
+
+    /// The media server can die under a paused item (seen during a phone call), and the reset
+    /// notification may arrive minutes later. The player is replaced at once, which takes the
+    /// orphaned player's observers off before its clock can pass audio nobody heard, and the
+    /// episode continues on the new one if playback was requested. A second reset failure
+    /// before an item is ready fails playback rather than looping.
+    private func recoverFromMediaServicesResetIfNeeded(error: (any Error)?) -> Bool {
+        guard PlaybackFailureRecoveryPolicy.isMediaServicesReset(error),
+              snapshot.currentEpisode != nil,
+              !hasReplacedPlayerForFailedItem
+        else {
+            return false
+        }
+
+        hasReplacedPlayerForFailedItem = true
+        recordFailedItemDiagnostics(error: error, prefix: "media services reset")
+        installNewPlayer()
+        guard rebuildCurrentItem() else {
+            return true
+        }
+
+        continueOnRebuiltItem()
+        return true
     }
 
     /// The item's logs are only readable asynchronously; once they arrive,
@@ -1991,32 +2046,7 @@ public final class AVFoundationPlaybackController {
         if recoverFromFailedCurrentItemIfNeeded(playerItem) {
             return
         }
-        if recoverFromMediaServicesResetIfNeeded(error: error) {
-            return
-        }
         failPlayback(error: error)
-    }
-
-    /// The media server can die under a paused item (seen during a phone
-    /// call), and the reset notification may arrive minutes later. Replacing
-    /// the player here keeps the episode resumable instead of failed.
-    private func recoverFromMediaServicesResetIfNeeded(error: (any Error)?) -> Bool {
-        guard PlaybackFailureRecoveryPolicy.isMediaServicesReset(error),
-              snapshot.currentEpisode != nil,
-              !hasReplacedPlayerForFailedItem
-        else {
-            return false
-        }
-
-        hasReplacedPlayerForFailedItem = true
-        recordDiagnosticsEvent("media services reset failed the item at \(diagnosticsTime(snapshot.position))")
-        replacePlayer()
-        guard rebuildCurrentItem() else {
-            return true
-        }
-
-        continueOnRebuiltItem()
-        return true
     }
 
     private func transitionToBuffering(reason: String) {
