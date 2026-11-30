@@ -4,11 +4,14 @@ struct OpenCastTabRootView: View {
     @Environment(OpenCastAppModel.self) private var appModel
 
     @State private var isSearchPresented = false
+    @State private var searchScope = SearchScope.library
+    @State private var searchSheetDismissals = 0
 
     @Binding var selectedTab: AppSection
     @Binding var navigationPaths: AppNavigationPaths
     let nowPlayingNamespace: Namespace.ID
-    let onAdd: () -> Void
+    let onAddByFeedURL: () -> Void
+    let onImportOPMLFile: (URL) -> Void
     let onPresentNowPlaying: () -> Void
 
     // The fork has four tabs, which fit the iPhone Duo's bottom bar with
@@ -22,7 +25,9 @@ struct OpenCastTabRootView: View {
                     onOpenPlaylist: openPlaylist(on: .library)
                 ) {
                     LibraryView(
-                        onAdd: onAdd,
+                        onSearchForPodcasts: searchForPodcasts,
+                        onAddByFeedURL: onAddByFeedURL,
+                        onImportOPMLFile: onImportOPMLFile,
                         onOpenPlaylist: { navigationPaths[.library] = [.playlistDetail(id: $0)] },
                         onOpenAdDetectionQueue: openAdDetection,
                         onOpenNotes: { navigationPaths[.library] = [.notes] }
@@ -72,7 +77,10 @@ struct OpenCastTabRootView: View {
                     SearchView(
                         directoryService: appModel.podcastDirectoryService,
                         directoryResolver: appModel.podcastDirectoryResolver,
+                        knownPodcasts: appModel.knownPodcasts,
+                        scope: $searchScope,
                         isSearchPresented: $isSearchPresented,
+                        onSheetDismissed: { searchSheetDismissals += 1 },
                         onOpenEpisode: openEpisode(on: .search),
                         onOpenPodcast: { feedURL in
                             navigationPaths[.search].append(.podcastDetail(feedURL: feedURL))
@@ -125,7 +133,10 @@ struct OpenCastTabRootView: View {
     }
 
     private var showsTabAccessory: Bool {
-        appModel.playback.currentEpisode != nil
+        // Read so the Search sheet's dismissal re-evaluates the rule: a sample started
+        // under that sheet sometimes leaves this view without the update that enables it.
+        _ = searchSheetDismissals
+        return appModel.playback.currentEpisode != nil
     }
 
     private var tabAccessory: some View {
@@ -133,6 +144,13 @@ struct OpenCastTabRootView: View {
             onExpand: onPresentNowPlaying
         )
         .matchedTransitionSource(id: NowPlayingView.transitionSourceID, in: nowPlayingNamespace)
+    }
+
+    private func searchForPodcasts() {
+        selectedTab = .search
+        navigationPaths[.search] = []
+        searchScope = .discover
+        isSearchPresented = true
     }
 
     private var commandActions: OpenCastCommandActions {

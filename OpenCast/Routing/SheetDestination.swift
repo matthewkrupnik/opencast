@@ -1,13 +1,14 @@
 import Foundation
 
 enum SheetDestination: Identifiable {
-    case addPodcast
+    case addByFeedURL(onGoToShow: (String) -> Void)
     case analysisKeyRequired(AnalysisKeyRequiredRequest)
     case episodeDiagnostics(episodeID: String)
     case helpTopic(id: String)
     case importOPMLFile(URL)
     case nukeConfirmation
     case onboarding
+    case podcastPreview(PodcastPreviewRequest, PodcastPreviewPresenter)
     case podcastPlaybackSettings(feedURL: String)
     case podcastDownloadSettings(feedURL: String)
     case transcriptRecap(episodeID: String, kind: TranscriptRecapWindowKind, playhead: TimeInterval)
@@ -15,8 +16,8 @@ enum SheetDestination: Identifiable {
 
     var id: String {
         switch self {
-        case .addPodcast:
-            "addPodcast"
+        case .addByFeedURL:
+            "addByFeedURL"
         case .analysisKeyRequired(let request):
             "analysisKeyRequired-\(request.id.uuidString)"
         case .episodeDiagnostics(let episodeID):
@@ -29,6 +30,8 @@ enum SheetDestination: Identifiable {
             "nukeConfirmation"
         case .onboarding:
             "onboarding"
+        case .podcastPreview(let request, _):
+            "podcastPreview-\(request.id.uuidString)"
         case .podcastPlaybackSettings(let feedURL):
             "podcastPlaybackSettings-\(feedURL)"
         case .podcastDownloadSettings(let feedURL):

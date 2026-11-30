@@ -50,6 +50,7 @@ struct MiniPlayerView: View {
         let state = appModel.playback.state
         let showsPauseButton = state.showsPauseButton
         let metrics = row.metrics
+        let isPreview = !appModel.library.isActivelySubscribed(to: episode.podcastID.rawValue)
 
         return HStack(spacing: isInline ? 4 : metrics.controlSpacing) {
             Button(action: expand) {
@@ -67,6 +68,7 @@ struct MiniPlayerView: View {
                         podcastTitle: episode.podcastTitle,
                         playlistSource: isInline ? nil : playlistSource,
                         playlistRemainingCount: remainingCount,
+                        isPreview: isPreview,
                         showsSecondaryLine: row != .dense
                     )
                     // A title's ideal width is its whole text; ViewThatFits
@@ -81,6 +83,7 @@ struct MiniPlayerView: View {
             .accessibilityValue(
                 openNowPlayingValue(
                     for: episode,
+                    isPreview: isPreview,
                     playlistSource: playlistSource,
                     remainingCount: remainingCount
                 )
@@ -141,11 +144,14 @@ struct MiniPlayerView: View {
 
     private func openNowPlayingValue(
         for episode: Episode,
+        isPreview: Bool,
         playlistSource: PlaylistPlaybackSource?,
         remainingCount: Int
     ) -> String {
         guard let playlistSource else {
-            return "\(episode.title), \(episode.podcastTitle)"
+            return isPreview
+                ? "\(episode.title), Preview, \(episode.podcastTitle)"
+                : "\(episode.title), \(episode.podcastTitle)"
         }
         return PlaylistPlaybackSourceText.miniPlayerAccessibilityValue(
             title: episode.title,

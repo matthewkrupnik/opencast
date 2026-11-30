@@ -71,6 +71,7 @@ final class OpenCastAppModel {
     let runsVoiceBoostDeviceProbe: Bool
     let podcastDirectoryService: any PodcastDirectoryService
     let podcastDirectoryResolver: DirectoryFeedCandidateResolver
+    let knownPodcasts = KnownPodcastsStore()
     let syncStatus: SyncStatusStore
     let iCloudReupload: ICloudReuploadStore
     let allowsAutomaticFeedRefresh: Bool
@@ -238,6 +239,7 @@ final class OpenCastAppModel {
         exposesVoiceBoostDiagnosticsStatus: Bool = false,
         runsVoiceBoostDeviceProbe: Bool = false,
         podcastDirectoryService: (any PodcastDirectoryService)? = nil,
+        podcastDirectoryResolver: DirectoryFeedCandidateResolver? = nil,
         syncStatus: SyncStatusStore = SyncStatusStore(),
         iCloudReupload: ICloudReuploadStore = ICloudReuploadStore(),
         allowsAutomaticFeedRefresh: Bool = true,
@@ -431,7 +433,7 @@ final class OpenCastAppModel {
         let resolvedPodcastDirectoryService = podcastDirectoryService
             ?? Self.defaultPodcastDirectoryService(httpClient: resolvedHTTPClient)
         self.podcastDirectoryService = resolvedPodcastDirectoryService
-        podcastDirectoryResolver = DirectoryFeedCandidateResolver(
+        self.podcastDirectoryResolver = podcastDirectoryResolver ?? DirectoryFeedCandidateResolver(
             feedService: DefaultFeedService(httpClient: resolvedHTTPClient)
         )
         self.syncStatus = syncStatus

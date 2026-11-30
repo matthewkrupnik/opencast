@@ -20,8 +20,12 @@ struct LibraryView: View {
     /// while something was pushed still shows its brief finished state.
     @State private var adDetectionIndicatorAppearance = 0
     @State private var notesCount: Int?
+    @State private var isChoosingOPMLFile = false
+    @State private var opmlFileErrorMessage: String?
 
-    let onAdd: () -> Void
+    let onSearchForPodcasts: () -> Void
+    let onAddByFeedURL: () -> Void
+    let onImportOPMLFile: (URL) -> Void
     let onOpenPlaylist: (String) -> Void
     let onOpenAdDetectionQueue: () -> Void
     let onOpenNotes: () -> Void
@@ -77,7 +81,13 @@ struct LibraryView: View {
 
                 ToolbarItem(placement: .topBarPinnedTrailing) {
                     Menu {
-                        Button("Add Podcast", systemImage: "antenna.radiowaves.left.and.right", action: onAdd)
+                        Button("Search for Podcasts", systemImage: "magnifyingglass", action: onSearchForPodcasts)
+                            .accessibilityIdentifier("Search for Podcasts")
+                        Button("Add by Feed URL…", systemImage: "dot.radiowaves.up.forward", action: onAddByFeedURL)
+                            .accessibilityIdentifier("Add by Feed URL")
+                        Button("Import OPML File…", systemImage: "square.and.arrow.down", action: chooseOPMLFile)
+                            .accessibilityIdentifier("Import OPML File")
+                        Divider()
                         Button("New Playlist…", systemImage: "text.badge.plus", action: promptNewPlaylist)
                             .accessibilityIdentifier("New Playlist")
                     } label: {
@@ -88,6 +98,16 @@ struct LibraryView: View {
             .playlistNamePrompt($namePromptRequest, onCommit: commitPlaylistName)
             .sheet(isPresented: $isShowingNewPlaylist) {
                 NewPlaylistSheet(initialTint: appModel.playlists.nextTint, onCreate: createPlaylist)
+            }
+            .fileImporter(
+                isPresented: $isChoosingOPMLFile,
+                allowedContentTypes: OPMLFileDocument.readableContentTypes,
+                allowsMultipleSelection: false,
+                onCompletion: importOPMLFile
+            )
+            .alert("Couldn’t Open the File", item: $opmlFileErrorMessage) { _ in
+            } message: { message in
+                Text(message)
             }
             .onChange(of: isShowingNewPlaylist) {
                 openPendingPlaylistAfterSheet()
@@ -139,7 +159,7 @@ struct LibraryView: View {
                         syncActivity: appModel.syncStatus.libraryActivity,
                         isSubscribingSample: isSubscribingSample,
                         sampleSubscriptionErrorMessage: sampleSubscriptionErrorMessage,
-                        onAdd: onAdd,
+                        onSearchForPodcasts: onSearchForPodcasts,
                         onSubscribeSample: subscribeToSample
                     )
                 }
@@ -298,6 +318,21 @@ struct LibraryView: View {
                 }
                 .padding(.vertical, 8)
             }
+        }
+    }
+
+    private func chooseOPMLFile() {
+        isChoosingOPMLFile = true
+    }
+
+    private func importOPMLFile(_ result: Result<[URL], any Error>) {
+        switch result {
+        case .success(let urls):
+            if let url = urls.first {
+                onImportOPMLFile(url)
+            }
+        case .failure(let error):
+            opmlFileErrorMessage = error.localizedDescription
         }
     }
 

@@ -13,10 +13,13 @@ struct SheetDestinationView: View {
     @ViewBuilder
     private var content: some View {
         switch destination {
-        case .addPodcast:
-            AddPodcastView(
+        case .addByFeedURL(let onGoToShow):
+            AddByFeedURLSheet(
                 directoryService: appModel.podcastDirectoryService,
-                directoryResolver: appModel.podcastDirectoryResolver
+                resolver: appModel.podcastDirectoryResolver,
+                knownPodcasts: appModel.knownPodcasts,
+                onClose: onDismiss,
+                onGoToShow: onGoToShow
             )
         case .analysisKeyRequired(let request):
             AnalysisKeyRequiredView(request: request)
@@ -36,7 +39,17 @@ struct SheetDestinationView: View {
             OnboardingView(
                 directoryService: appModel.podcastDirectoryService,
                 directoryResolver: appModel.podcastDirectoryResolver,
+                knownPodcasts: appModel.knownPodcasts,
                 onCompleted: onDismiss
+            )
+        case .podcastPreview(let request, let presenter):
+            PodcastPreviewSheet(
+                request: request,
+                directoryService: appModel.podcastDirectoryService,
+                resolver: appModel.podcastDirectoryResolver,
+                knownPodcasts: appModel.knownPodcasts,
+                presenter: presenter,
+                onClose: onDismiss
             )
         case .podcastPlaybackSettings(let feedURL):
             PodcastPlaybackSettingsView(feedURL: feedURL)
