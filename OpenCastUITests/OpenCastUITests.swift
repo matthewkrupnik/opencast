@@ -222,7 +222,7 @@ final class OpenCastUITests: XCTestCase {
         // which the seeded completed analysis replaces with the disabled
         // "Ads Detected" state; open the detail directly.
         inboxEpisode.press(forDuration: 1.2)
-        let detailsAction = app.buttons["View Episode Details"]
+        let detailsAction = app.buttons["Go to Episode"]
         assertExists(detailsAction, named: "seeded inbox episode details context action")
         detailsAction.tap()
         assertExists(app.buttons["Play Episode"], named: "seeded episode detail")
@@ -273,7 +273,7 @@ final class OpenCastUITests: XCTestCase {
         // The shared context-menu helper expects a Download action, which the
         // seeded completed download replaces; open the detail directly.
         inboxEpisode.press(forDuration: 1.2)
-        let detailsAction = app.buttons["View Episode Details"]
+        let detailsAction = app.buttons["Go to Episode"]
         assertExists(detailsAction, named: "seeded inbox episode details context action")
         detailsAction.tap()
         assertExists(app.buttons["Play Episode"], named: "seeded episode detail")
@@ -1072,11 +1072,11 @@ final class OpenCastUITests: XCTestCase {
         let podcastRow = seededSubscriptionRow(in: app)
         assertExists(podcastRow, named: "seeded library podcast row")
         podcastRow.swipeLeft()
-        let removeButton = app.buttons["Remove"]
-        assertExists(removeButton, named: "Remove swipe action")
+        let removeButton = app.buttons["Remove Podcast Swipe Action"]
+        assertExists(removeButton, named: "Unsubscribe swipe action")
         removeButton.tap()
-        let confirmButton = app.buttons["Remove Podcast"]
-        assertExists(confirmButton, named: "Remove Podcast confirmation action")
+        let confirmButton = unsubscribeConfirmationButton(in: app)
+        assertExists(confirmButton, named: "Unsubscribe confirmation action")
         confirmButton.tap()
 
         assertExists(app.staticTexts["No Subscriptions"], named: "empty Library after removing its only show")
@@ -1955,13 +1955,13 @@ final class OpenCastUITests: XCTestCase {
         assertExists(podcastRow, named: "seeded library podcast row")
 
         podcastRow.swipeLeft()
-        let removeButton = app.buttons["Remove"]
-        assertExists(removeButton, named: "Remove swipe action")
+        let removeButton = app.buttons["Remove Podcast Swipe Action"]
+        assertExists(removeButton, named: "Unsubscribe swipe action")
         attachSmokeScreenshot(named: "library_swipe_remove")
         removeButton.tap()
 
-        let confirmButton = app.buttons["Remove Podcast"]
-        assertExists(confirmButton, named: "Remove Podcast confirmation action")
+        let confirmButton = unsubscribeConfirmationButton(in: app)
+        assertExists(confirmButton, named: "Unsubscribe confirmation action")
         attachSmokeScreenshot(named: "library_remove_confirmation")
         confirmButton.tap()
 
@@ -2031,8 +2031,8 @@ final class OpenCastUITests: XCTestCase {
         // Compact tiles are too narrow for a swipe action; removal stays
         // reachable from the context menu.
         aardvark.press(forDuration: 1.2)
-        let removeAction = app.buttons["Remove Podcast"].firstMatch
-        assertHittable(removeAction, named: "compact grid tile Remove Podcast context action")
+        let removeAction = app.buttons["Unsubscribe"].firstMatch
+        assertHittable(removeAction, named: "compact grid tile Unsubscribe context action")
         dismissContextualMenu(in: app)
         assertDoesNotExist(removeAction, named: "dismissed grid tile context menu", timeout: 5)
 
@@ -2487,7 +2487,7 @@ final class OpenCastUITests: XCTestCase {
         // The on-device pass starts directly, on the bundled Whisper model —
         // no mode dialog and no model download.
         assertDoesNotExist(
-            app.buttons["Detect On This Device"],
+            app.buttons["Detect on This Device"],
             named: "mode dialog on first tap",
             timeout: 1
         )
@@ -3033,8 +3033,8 @@ final class OpenCastUITests: XCTestCase {
         // A plain row tap starts playback; the context menu reaches the detail
         // view without touching the saved position.
         episodeRow.press(forDuration: 1.0)
-        let viewDetails = app.buttons["View Episode Details"].firstMatch
-        assertExists(viewDetails, named: "View Episode Details menu item", timeout: 5)
+        let viewDetails = app.buttons["Go to Episode"].firstMatch
+        assertExists(viewDetails, named: "Go to Episode menu item", timeout: 5)
         viewDetails.tap()
 
         // Reset progress so playback starts ahead of the intro pod (0:51-2:21).
@@ -3584,12 +3584,12 @@ final class OpenCastUITests: XCTestCase {
         // Analysis runs on the device whatever the route, so a current
         // analysis offers a rerun beside Delete.
         openTranscriptOptionsMenu(in: app)
-        let reanalyzeButton = app.buttons["Reanalyze Promos & Ads"]
+        let reanalyzeButton = app.buttons["Detect Ads Again"]
         assertExists(reanalyzeButton, named: "Reanalyze action for a current analysis")
         XCTAssertTrue(reanalyzeButton.isEnabled, "Reanalyze should be offered without a key")
-        assertDoesNotExist(app.buttons["Analyze Promos & Ads"], named: "Analyze action for a current analysis", timeout: 1)
-        assertDoesNotExist(app.buttons["Retry Promo/Ad Analysis"], named: "Retry action for a current analysis", timeout: 1)
-        assertExists(app.buttons["Delete Promo/Ad Analysis"], named: "Delete saved promo/ad analysis")
+        assertDoesNotExist(app.buttons["Detect Ads"], named: "Analyze action for a current analysis", timeout: 1)
+        assertDoesNotExist(app.buttons["Retry Ad Detection"], named: "Retry action for a current analysis", timeout: 1)
+        assertExists(app.buttons["Delete Ad Analysis"], named: "Delete saved promo/ad analysis")
         dismissTranscriptOptionsMenu(in: app)
     }
 
@@ -3698,7 +3698,7 @@ final class OpenCastUITests: XCTestCase {
 
         assertExists(app.staticTexts["Transcript"], named: "Transcript route title")
         openTranscriptOptionsMenu(in: app)
-        assertExists(app.buttons["Delete Promo/Ad Analysis"], named: "Delete saved live Worker promo/ad analysis")
+        assertExists(app.buttons["Delete Ad Analysis"], named: "Delete saved live Worker promo/ad analysis")
         dismissTranscriptOptionsMenu(in: app)
 
         let cancerResearchRow = app.buttons.matching(NSPredicate(
@@ -3795,7 +3795,7 @@ final class OpenCastUITests: XCTestCase {
         assertExists(episode, named: "seeded word-boundary episode")
         episode.press(forDuration: 1.2)
         assertExists(app.buttons["Ads Detected"], named: "accepted saved v3 analysis")
-        app.buttons["View Episode Details"].tap()
+        app.buttons["Go to Episode"].tap()
         let readTranscript = app.buttons["Read Transcript"]
         scrollUntilHittable(readTranscript, in: app)
         readTranscript.tap()
@@ -3838,7 +3838,7 @@ final class OpenCastUITests: XCTestCase {
         // The artifact seed saves a current analysis but no download, so the
         // analysis is detached: the menu offers Detect Ads Again.
         assertExists(app.buttons["Detect Ads Again"], named: "accepted saved v3 analysis without its download")
-        let details = app.buttons["View Episode Details"]
+        let details = app.buttons["Go to Episode"]
         assertExists(details, named: "saved word-boundary episode details action")
         details.tap()
 
@@ -3897,9 +3897,9 @@ final class OpenCastUITests: XCTestCase {
         attachSmokeScreenshot(named: "episode_transcript_stale_ad_analysis_no_badges")
 
         openTranscriptOptionsMenu(in: app)
-        assertExists(app.buttons["Analyze Promos & Ads"], named: "Analyze action for a stale analysis")
-        assertDoesNotExist(app.buttons["Reanalyze Promos & Ads"], named: "Reanalyze action for a stale analysis", timeout: 1)
-        let deleteAnalysisButton = app.buttons["Delete Promo/Ad Analysis"]
+        assertExists(app.buttons["Detect Ads"], named: "Analyze action for a stale analysis")
+        assertDoesNotExist(app.buttons["Detect Ads Again"], named: "Reanalyze action for a stale analysis", timeout: 1)
+        let deleteAnalysisButton = app.buttons["Delete Ad Analysis"]
         assertExists(deleteAnalysisButton, named: "Delete stale promo/ad analysis")
 
         deleteAnalysisButton.tap()
@@ -3913,10 +3913,10 @@ final class OpenCastUITests: XCTestCase {
             "The stale banner should clear after deleting the analysis."
         )
         openTranscriptOptionsMenu(in: app)
-        let analyzeItem = app.buttons["Analyze Promos & Ads"]
+        let analyzeItem = app.buttons["Detect Ads"]
         assertExists(analyzeItem, named: "Analyze action after deleting stale analysis")
         XCTAssertTrue(analyzeItem.isEnabled, "Analyze should be offered after deleting the analysis")
-        assertDoesNotExist(app.buttons["Delete Promo/Ad Analysis"], named: "Delete action after deleting stale analysis", timeout: 1)
+        assertDoesNotExist(app.buttons["Delete Ad Analysis"], named: "Delete action after deleting stale analysis", timeout: 1)
         dismissTranscriptOptionsMenu(in: app)
         assertExists(app.buttons["This row is brought to you by Seed Sponsor."], named: "transcript line after deleting stale promo/ad analysis")
     }
@@ -3945,10 +3945,10 @@ final class OpenCastUITests: XCTestCase {
         // when the run starts, so Analyze is always offered.
         assertExists(app.staticTexts["Transcript"], named: "Transcript route title")
         openTranscriptOptionsMenu(in: app)
-        let analyzeItem = app.buttons["Analyze Promos & Ads"]
+        let analyzeItem = app.buttons["Detect Ads"]
         assertExists(analyzeItem, named: "Analyze action in transcript menu")
         XCTAssertTrue(analyzeItem.isEnabled, "Analyze should be offered without a key")
-        assertDoesNotExist(app.buttons["Reanalyze Promos & Ads"], named: "Reanalyze action before any analysis", timeout: 1)
+        assertDoesNotExist(app.buttons["Detect Ads Again"], named: "Reanalyze action before any analysis", timeout: 1)
         dismissTranscriptOptionsMenu(in: app)
     }
 
@@ -5894,7 +5894,7 @@ final class OpenCastUITests: XCTestCase {
         let inboxEpisode = seededEpisodeRow(in: app)
         assertExists(inboxEpisode, named: "seeded inbox episode")
         inboxEpisode.press(forDuration: 1.2)
-        let detailsAction = app.buttons["View Episode Details"]
+        let detailsAction = app.buttons["Go to Episode"]
         assertExists(detailsAction, named: "seeded inbox episode details context action")
         detailsAction.tap()
         assertExists(app.buttons["Play Episode"], named: "seeded episode detail")
@@ -6709,7 +6709,7 @@ final class OpenCastUITests: XCTestCase {
         assertExists(row, named: "\(name) row", file: file, line: line)
         row.press(forDuration: 1.2)
 
-        let detailsAction = app.buttons["View Episode Details"]
+        let detailsAction = app.buttons["Go to Episode"]
         assertExists(detailsAction, named: "\(name) details context action", file: file, line: line)
         if expectsGoToShow {
             assertExists(

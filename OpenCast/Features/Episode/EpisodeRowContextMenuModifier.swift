@@ -20,7 +20,7 @@ struct EpisodeRowContextMenuModifier: ViewModifier {
             Section {
                 EpisodeShareMenu(episode: episode)
             }
-            Button("View Episode Details", systemImage: "info.circle", action: viewDetails)
+            Button("Go to Episode", systemImage: "info.circle", action: viewDetails)
             if showsGoToShow {
                 NavigationLink(value: AppRoute.podcastDetail(feedURL: episode.podcastID)) {
                     Label("Go to Show", systemImage: "rectangle.stack")

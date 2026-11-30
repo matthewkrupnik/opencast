@@ -18,16 +18,16 @@ struct EpisodeAdAnalysisControlsView: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             case .ready:
-                analysisButton("Analyze Promos & Ads", systemImage: "megaphone", action: onAnalyze)
+                analysisButton("Detect Ads", systemImage: "megaphone", action: onAnalyze)
             case .running:
-                ProgressView("Analyzing Promos & Ads")
+                ProgressView("Detecting Ads")
                     .font(.footnote)
             case .completed(let record, let isStale):
                 analysisSummary(record: record, isStale: isStale)
                 completedActions(isStale: isStale)
             case .failed(let record, let isStale):
                 EpisodeTranscriptionStatusMessageView(
-                    title: isStale ? Self.outdatedStatusTitle : "Promo/Ad Analysis Failed",
+                    title: isStale ? Self.outdatedStatusTitle : "Ad Detection Failed",
                     message: record.errorMessage
                 )
                 failedActions()
@@ -44,9 +44,9 @@ struct EpisodeAdAnalysisControlsView: View {
     private func completedActions(isStale: Bool) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             if canAnalyze {
-                analysisButton(isStale ? "Analyze Promos & Ads" : "Reanalyze Promos & Ads", systemImage: "arrow.clockwise", action: onAnalyze)
+                analysisButton(isStale ? "Detect Ads" : "Detect Ads Again", systemImage: "arrow.clockwise", action: onAnalyze)
             }
-            analysisButton("Delete Promo/Ad Analysis", systemImage: "trash", role: .destructive, action: onDelete)
+            analysisButton("Delete Ad Analysis", systemImage: "trash", role: .destructive, action: onDelete)
         }
     }
 
@@ -54,9 +54,9 @@ struct EpisodeAdAnalysisControlsView: View {
     private func failedActions() -> some View {
         VStack(alignment: .leading, spacing: 8) {
             if canAnalyze {
-                analysisButton("Retry Promo/Ad Analysis", systemImage: "arrow.clockwise", action: onAnalyze)
+                analysisButton("Retry Ad Detection", systemImage: "arrow.clockwise", action: onAnalyze)
             }
-            analysisButton("Delete Promo/Ad Analysis", systemImage: "trash", role: .destructive, action: onDelete)
+            analysisButton("Delete Ad Analysis", systemImage: "trash", role: .destructive, action: onDelete)
         }
     }
 

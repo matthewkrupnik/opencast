@@ -93,20 +93,20 @@ struct EpisodeMoreMenu: View {
         case .ready:
             Button("Generate Transcript", systemImage: "text.quote", action: generateTranscript)
         case .running:
-            Button("Cancel Transcript", systemImage: "xmark.circle", action: cancelTranscript)
+            Button("Cancel Transcription", systemImage: "xmark.circle", action: cancelTranscript)
         case .completed:
             if downloadRecord?.state == .completed {
                 Button("Regenerate Transcript", systemImage: "arrow.clockwise", action: generateTranscript)
             }
             Button("Delete Transcript", systemImage: "trash", role: .destructive, action: deleteTranscript)
         case .failed, .cancelled:
-            Button("Retry Transcript", systemImage: "arrow.clockwise", action: generateTranscript)
+            Button("Retry Transcription", systemImage: "arrow.clockwise", action: generateTranscript)
             Button("Delete Partial Transcript", systemImage: "trash", role: .destructive, action: deleteTranscript)
         case .interrupted(let record):
             if record.isAppleSpeechTranscript {
-                Button("Retry Transcript", systemImage: "arrow.clockwise", action: generateTranscript)
+                Button("Retry Transcription", systemImage: "arrow.clockwise", action: generateTranscript)
             } else {
-                Button("Resume Transcript", systemImage: "play.circle", action: generateTranscript)
+                Button("Resume Transcription", systemImage: "play.circle", action: generateTranscript)
             }
             Button("Delete Partial Transcript", systemImage: "trash", role: .destructive, action: deleteTranscript)
         }
