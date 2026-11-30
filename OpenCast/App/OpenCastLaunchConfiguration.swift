@@ -33,6 +33,7 @@ struct OpenCastLaunchConfiguration {
     /// App Store screenshot pin: keep the "Skipped promo" pill on screen.
     var pinsAppStoreAutoSkipPill: Bool
     var uiTestCloudKitAccountStatus: SyncAccountStatus?
+    var uiTestLibraryLoadDelayMilliseconds: Int?
     var uiTestCloudKitAccountStatusDelayMilliseconds: Int?
     var uiTestCloudKitAccountStatusPatienceMilliseconds: Int?
     var usesUITestSeedFeedRefreshService: Bool
@@ -194,6 +195,9 @@ struct OpenCastLaunchConfiguration {
         let uiTestCloudKitAccountStatus = isUITesting
             ? Self.uiTestCloudKitAccountStatus(environment: environment)
             : nil
+        let uiTestLibraryLoadDelayMilliseconds = isUITesting
+            ? Self.uiTestLibraryLoadDelayMilliseconds(environment: environment)
+            : nil
         let uiTestCloudKitAccountStatusDelayMilliseconds = isUITesting
             ? Self.positiveMilliseconds(
                 environment["OPENCAST_UI_TEST_CLOUDKIT_ACCOUNT_STATUS_DELAY_MILLISECONDS"]
@@ -260,6 +264,7 @@ struct OpenCastLaunchConfiguration {
             uiTestTranscriptIntelligenceAvailability: uiTestTranscriptIntelligenceAvailability,
             pinsAppStoreAutoSkipPill: isUITesting && shouldPinAppStoreAutoSkipPill,
             uiTestCloudKitAccountStatus: uiTestCloudKitAccountStatus,
+            uiTestLibraryLoadDelayMilliseconds: uiTestLibraryLoadDelayMilliseconds,
             uiTestCloudKitAccountStatusDelayMilliseconds: uiTestCloudKitAccountStatusDelayMilliseconds,
             uiTestCloudKitAccountStatusPatienceMilliseconds: uiTestCloudKitAccountStatusPatienceMilliseconds,
             usesUITestSeedFeedRefreshService: usesUITestSeedFeedRefreshService,
@@ -309,6 +314,10 @@ struct OpenCastLaunchConfiguration {
             ),
             searchColdStartProbeLabel: searchColdStartProbeLabel
         )
+    }
+
+    private static func uiTestLibraryLoadDelayMilliseconds(environment: [String: String]) -> Int? {
+        positiveMilliseconds(environment["OPENCAST_UI_TEST_LIBRARY_LOAD_DELAY_MILLISECONDS"])
     }
 
     private static func positiveMilliseconds(_ rawValue: String?) -> Int? {

@@ -95,7 +95,10 @@ final class OpenCastAppRuntime {
                 voiceBoostTapDiagnostics: voiceBoostDiagnostics,
                 nowPlayingArtworkLoader: SharedNowPlayingArtworkLoader()
             )
-            let localLibraryCacheStore = Self.localLibraryCacheStore(inMemoryStore: inMemoryCacheStore)
+            let localLibraryCacheStore = Self.localLibraryCacheStore(
+                launchConfiguration: launchConfiguration,
+                inMemoryStore: inMemoryCacheStore
+            )
             let library = Self.libraryStore(
                 launchConfiguration: launchConfiguration,
                 localCacheStore: localLibraryCacheStore
@@ -321,11 +324,24 @@ final class OpenCastAppRuntime {
     }
 
     private static func localLibraryCacheStore(
+        launchConfiguration: OpenCastLaunchConfiguration,
         inMemoryStore: SQLiteLocalLibraryCacheStore?
     ) -> (any LocalLibraryCacheStore)? {
         if let databaseURL = SearchColdStartProbe.dedicatedDatabaseURL {
             return SQLiteLocalLibraryCacheStore(databaseURL: databaseURL)
         }
+        guard let inMemoryStore else {
+            return nil
+        }
+
+        #if DEBUG
+        if let delayMilliseconds = launchConfiguration.uiTestLibraryLoadDelayMilliseconds {
+            return UITestDelayedLocalLibraryCacheStore(
+                base: inMemoryStore,
+                loadDelay: .milliseconds(delayMilliseconds)
+            )
+        }
+        #endif
         return inMemoryStore
     }
 
