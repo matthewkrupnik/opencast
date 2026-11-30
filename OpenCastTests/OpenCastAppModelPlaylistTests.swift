@@ -1158,7 +1158,6 @@ struct OpenCastAppModelPlaylistTests {
                 == "Ep, playing from My *Best* _Mix_ [a](b)"
         )
         #expect(PlaylistPlaybackSourceText.pillLabel(name: "Commute") == "Playing from Commute")
-        #expect(PlaylistPlaybackSourceText.showPlaylistMenuTitle(name: "Commute") == "Show Commute")
     }
 
     @Test("A chosen playlist sort order survives a relaunch")

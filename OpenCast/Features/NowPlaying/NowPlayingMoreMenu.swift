@@ -27,7 +27,7 @@ struct NowPlayingMoreMenu: View {
                 }
             }
             Button(
-                hasTranscript ? "Show Transcript" : "Generate Transcript",
+                hasTranscript ? "View Transcript" : "Generate Transcript",
                 systemImage: "text.quote",
                 action: onTranscriptAction
             )
@@ -37,7 +37,7 @@ struct NowPlayingMoreMenu: View {
                 Button("Private Notes", systemImage: "note.text", action: onShowNotes)
                     .accessibilityIdentifier("Menu Private Notes")
             }
-            Button("Show Description", systemImage: "info.circle", action: onShowDescription)
+            Button("Go to Episode", systemImage: "info.circle", action: onShowDescription)
                 .disabled(!canShowDescription)
             Button("Go to Show", systemImage: "rectangle.stack", action: onShowShow)
                 .disabled(!canShowShow)
