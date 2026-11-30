@@ -3,13 +3,21 @@
 /// interrupt explains the pause — the system posts an unsuppressable "Task
 /// failed" banner when it revokes the continued-processing task, so this is
 /// the honest counterpart telling the user nothing is lost. Model consent
-/// stays silent (the queue screen carries it).
+/// stays silent (the queue screen carries it), and so does a pause that
+/// holds an item nobody tapped to resume by itself.
 struct AdFreePassCompletionNotificationContent: Equatable {
     let title: String
     let body: String
 
-    init?(terminal: AdFreePassQueueTerminalOutcome, outcomes: [AdFreePassQueueItemOutcome]) {
+    init?(
+        terminal: AdFreePassQueueTerminalOutcome,
+        outcomes: [AdFreePassQueueItemOutcome],
+        isHoldingUnattendedItem: Bool = false
+    ) {
         if case .interrupted = terminal {
+            guard !isHoldingUnattendedItem else {
+                return nil
+            }
             title = "Ad detection paused"
             body = "iOS paused background processing. It will pick up where it left off next time you open OpenCast."
             return

@@ -576,9 +576,11 @@ final class OpenCastAppModel {
             guard let self else {
                 return
             }
+            // Read before the session notes the terminal, which ends its card.
+            let wasCardArmed = self.adFreePassBackgroundSession.isArmed
             self.adFreePassBackgroundSession.noteQueueTerminal(outcome)
             self.chargingCatchUp.noteQueueTerminal(outcome)
-            self.scheduleAdFreePassCompletionNotificationIfNeeded(terminal: outcome)
+            self.scheduleAdFreePassCompletionNotificationIfNeeded(terminal: outcome, wasCardArmed: wasCardArmed)
         }
         self.adFreePass.isBackgroundProtected = { [weak self] in
             guard let self else {
@@ -595,6 +597,9 @@ final class OpenCastAppModel {
         }
         chargingCatchUp.isQueueRunning = { [weak self] in
             self?.adFreePass.queueState == .running
+        }
+        self.adFreePass.allowsUnattendedWork = { [weak self] in
+            self?.unattendedQueueWorkPolicy.allowsUnattendedWork ?? false
         }
         self.adFreePass.onKeyRequired = { [weak self] reason in
             self?.presentAnalysisKeyRequired(feature: .adDetection, reason: reason)
@@ -640,6 +645,7 @@ final class OpenCastAppModel {
 
     deinit {
         siriMediaUserContextObservationTask?.cancel()
+        unattendedQueueWorkObservationTask?.cancel()
     }
 
     func ensureCoreStoresLoaded(modelContext: ModelContext) async {
@@ -2177,6 +2183,14 @@ final class OpenCastAppModel {
         }
     }
 
+    /// Read at each decision about unattended queue work, never kept.
+    @ObservationIgnored var isLowPowerModeEnabled: @MainActor () -> Bool = {
+        ProcessInfo.processInfo.isLowPowerModeEnabled
+    }
+    /// Stands in for `playback.state` in those decisions; tests only.
+    @ObservationIgnored var unattendedQueueWorkPlaybackStateOverride: PlaybackState?
+    @ObservationIgnored var unattendedQueueWorkObservationTask: Task<Void, Never>?
+
     func armBackgroundContinuationForActiveQueue() {
         guard adFreePass.queueState == .running,
               !adFreePassBackgroundSession.isArmed,
@@ -2277,15 +2291,22 @@ final class OpenCastAppModel {
         }
     }
 
-    private func scheduleAdFreePassCompletionNotificationIfNeeded(terminal: AdFreePassQueueTerminalOutcome) {
+    private func scheduleAdFreePassCompletionNotificationIfNeeded(
+        terminal: AdFreePassQueueTerminalOutcome,
+        wasCardArmed: Bool
+    ) {
         let scheduler = AdFreePassCompletionNotificationScheduler(center: adFreePassNotificationCenter)
         let outcomes = adFreePass.drainOutcomes
         let isSceneActive = isSceneActive
+        // A held item is quiet only when no card ended with it: the system
+        // posts its own banner for an ended card, and the pause answers it.
+        let isHoldingUnattendedItem = adFreePass.isHoldingUnattendedItem && !wasCardArmed
         Task {
             await scheduler.scheduleIfNeeded(
                 terminal: terminal,
                 outcomes: outcomes,
-                isSceneActive: isSceneActive
+                isSceneActive: isSceneActive,
+                isHoldingUnattendedItem: isHoldingUnattendedItem
             )
         }
     }
@@ -2372,8 +2393,19 @@ final class OpenCastAppModel {
         skipZones.undoLastAutoSkip()
     }
 
+    /// The scene-exit interrupt. The queue's own transcription for an item
+    /// nobody tapped runs on while the rule allows it and is otherwise held
+    /// to resume by itself; every other transcription (a manual item's, one
+    /// the queue joined, Generate, Improve) takes the plain interrupt.
     func interruptActiveTranscriptionForLifecycleExit(modelContext: ModelContext) {
-        transcriptionRequests.prepareForLifecycleExit(modelContext: modelContext)
+        guard adFreePass.ownsUnattendedActiveTranscription else {
+            transcriptionRequests.prepareForLifecycleExit(modelContext: modelContext)
+            return
+        }
+        guard !unattendedQueueWorkPolicy.allowsUnattendedWork else {
+            return
+        }
+        adFreePass.holdActiveItemForLifecycle(modelContext: modelContext)
     }
 
     /// Called from `didFinishLaunching`: background launches never build a
@@ -2389,21 +2421,24 @@ final class OpenCastAppModel {
                 self.adFreePass.resumeQueueForEnvironmentalAutoResume()
             }
         }
+        // Like a card expiration, the plain interrupt for every origin.
         chargingCatchUp.onExpiration = { [weak self] in
             self?.adFreePass.cancelActiveAnalysisRun(reason: .expiration)
-            self?.interruptActiveTranscriptionForLifecycleExit(modelContext: modelContext)
+            self?.transcriptionRequests.prepareForLifecycleExit(modelContext: modelContext)
         }
         chargingCatchUp.register()
     }
 
+    /// A card expiration takes the plain interrupt for every origin: the
+    /// session cancels the drain first, which is never a hold.
     func configureBackgroundSessionExpirations(modelContext: ModelContext) {
         adFreePassBackgroundSession.onExpiration = { [weak self] in
             // The run stays resumable with the replies it kept.
             self?.adFreePass.cancelActiveAnalysisRun(reason: .expiration)
-            self?.interruptActiveTranscriptionForLifecycleExit(modelContext: modelContext)
+            self?.transcriptionRequests.prepareForLifecycleExit(modelContext: modelContext)
         }
         transcriptGenerationBackgroundSession.onExpiration = { [weak self] in
-            self?.interruptActiveTranscriptionForLifecycleExit(modelContext: modelContext)
+            self?.transcriptionRequests.prepareForLifecycleExit(modelContext: modelContext)
         }
     }
 

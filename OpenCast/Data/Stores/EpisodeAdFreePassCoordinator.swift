@@ -39,6 +39,16 @@ final class EpisodeAdFreePassCoordinator {
     @ObservationIgnored private var activeTranscriptionModelIdentity: EpisodeTranscriptionModelIdentity?
     @ObservationIgnored private var stickyComputeProfile: OpenCastTranscriptionComputeProfile?
     @ObservationIgnored private var pausedForEnvironmentalInterrupt = false
+    /// The environmental pause holds an unattended item for the lifecycle
+    /// (nobody there to run it), not for a compute failure; only this kind
+    /// resumes once the work may run again without the app coming back.
+    @ObservationIgnored private var pausedForLifecycleHold = false
+    /// The active item whose pass stops into a lifecycle hold, however its
+    /// transcription then ends.
+    @ObservationIgnored private var lifecycleHoldEpisodeID: String?
+    /// The transcription this queue started for its active item, as opposed
+    /// to one it joined.
+    @ObservationIgnored private var ownedTranscription: OwnedTranscription?
     @ObservationIgnored private var lastInterruptedEpisodeID: String?
     /// The running item's analysis store, so a cancel stops its device run.
     @ObservationIgnored private var activeAdAnalyses: EpisodeAdAnalysisStore?
@@ -50,6 +60,9 @@ final class EpisodeAdFreePassCoordinator {
     @ObservationIgnored var onKeyRequired: (@MainActor (AnalysisKeyRequiredReason) -> Void)?
     @ObservationIgnored var isBackgroundProtected: @MainActor () -> Bool = { false }
     @ObservationIgnored var prefersAppleSpeech: @MainActor () -> Bool = { false }
+    /// Whether an item nobody tapped may run now; asked before such an item
+    /// starts its own transcription, and when its lifecycle hold lands.
+    @ObservationIgnored var allowsUnattendedWork: @MainActor () -> Bool = { true }
     /// UI-testing stand-in for the live queue (App Store pipeline shot): the
     /// snapshot and per-episode status come from the override, nothing runs.
     @ObservationIgnored var uiTestQueueOverride: AdFreePassQueueUITestOverride?
@@ -73,6 +86,25 @@ final class EpisodeAdFreePassCoordinator {
 
     var isQueuePausedForEnvironmentalInterrupt: Bool {
         queueState == .pausedInterrupted && pausedForEnvironmentalInterrupt
+    }
+
+    /// Paused with an item nobody tapped held at the head, to resume by
+    /// itself.
+    var isHoldingUnattendedItem: Bool {
+        isQueuePausedForEnvironmentalInterrupt && entries.first?.item.origin.isUnattended == true
+    }
+
+    /// Whether the store's active transcription is one this queue started
+    /// for its active unattended item.
+    var ownsUnattendedActiveTranscription: Bool {
+        activeItem?.origin.isUnattended == true && ownsActiveTranscription
+    }
+
+    private var ownsActiveTranscription: Bool {
+        guard let ownedTranscription else {
+            return false
+        }
+        return ownedTranscription.transcriptions.activeRunID == ownedTranscription.runID
     }
 
     var queueSnapshot: AdFreePassQueueSnapshot {
@@ -189,6 +221,12 @@ final class EpisodeAdFreePassCoordinator {
 
         if let queuedPresentation = queuedPresentation(for: episodeID) {
             return queuedPresentation
+        }
+
+        // A hold can land before the transcription wrote a record, which
+        // would read as never started.
+        if pausedForLifecycleHold, isHoldingUnattendedItem, entries.first?.item.episodeID == episodeID {
+            return .pausedInBackground
         }
 
         if activeEpisodeID == nil,
@@ -490,6 +528,37 @@ final class EpisodeAdFreePassCoordinator {
         startDrain()
     }
 
+    /// Stops the active item's own transcription so the item waits at the
+    /// head, its record kept, and resumes by itself; whatever the stopped
+    /// transcription leaves behind, the pass ends held. Only an unattended
+    /// item's transcription this queue started is stopped: a manual item, or
+    /// a transcription the pass joined, is left alone.
+    func holdActiveItemForLifecycle(modelContext: ModelContext) {
+        guard let activeItem,
+              activeItem.origin.isUnattended,
+              let ownedTranscription,
+              ownsActiveTranscription
+        else {
+            return
+        }
+
+        lifecycleHoldEpisodeID = activeItem.episodeID
+        AdFreePassBackgroundRunLog.record("queue lifecycle hold episodeID=\(activeItem.episodeID)")
+        ownedTranscription.transcriptions.interruptActiveJob(modelContext: modelContext, holdsForAutoResume: true)
+    }
+
+    /// Resumes a lifecycle hold once its unattended item may run again. A
+    /// hold after a compute failure waits for the app, so a failing
+    /// background compute cannot loop.
+    func resumeLifecycleHoldIfAllowed() {
+        guard pausedForLifecycleHold, isHoldingUnattendedItem, allowsUnattendedWork() else {
+            return
+        }
+
+        AdFreePassBackgroundRunLog.record("queue lifecycle hold resumed episodeID=\(entries.first?.item.episodeID ?? "none")")
+        resumeQueueForEnvironmentalAutoResume()
+    }
+
     func resumeQueueForEnvironmentalAutoResume() {
         guard isQueuePausedForEnvironmentalInterrupt else {
             return
@@ -569,6 +638,9 @@ final class EpisodeAdFreePassCoordinator {
         activeTranscriptionModelIdentity = nil
         stickyComputeProfile = nil
         pausedForEnvironmentalInterrupt = false
+        pausedForLifecycleHold = false
+        lifecycleHoldEpisodeID = nil
+        ownedTranscription = nil
         lastInterruptedEpisodeID = nil
     }
 
@@ -693,6 +765,25 @@ final class EpisodeAdFreePassCoordinator {
         /// Ad detection needed the listener's own key; terminal for the
         /// item, and the drain goes on.
         case keyRequired(AnalysisKeyRequiredReason)
+        /// An unattended item stopped, or kept from starting, because it may
+        /// not run now; it waits at the head and resumes by itself.
+        case heldForLifecycle
+
+        /// An end that a stopped transcription leaves: the store's own
+        /// interruption, or a start stopped before its record existed.
+        var isStoppedTranscription: Bool {
+            switch self {
+            case .failed, .interrupted:
+                true
+            case .completed, .awaitingConsent, .keyRequired, .heldForLifecycle:
+                false
+            }
+        }
+    }
+
+    private struct OwnedTranscription {
+        let transcriptions: EpisodeTranscriptionStore
+        let runID: UUID
     }
 
     private var finishedItemCount: Int {
@@ -723,6 +814,7 @@ final class EpisodeAdFreePassCoordinator {
         currentStage = nil
         lastInterruptedEpisodeID = nil
         pausedForEnvironmentalInterrupt = false
+        pausedForLifecycleHold = false
     }
 
     private func resumePausedQueueIfHeadReEnqueued(
@@ -779,7 +871,7 @@ final class EpisodeAdFreePassCoordinator {
             return .skip
         }
 
-        if item.origin == .auto,
+        if item.origin.isUnattended,
            await currentCompletedAnalysisVerdict(
                for: item.episodeID,
                transcriptions: dependencies.transcriptions,
@@ -821,6 +913,7 @@ final class EpisodeAdFreePassCoordinator {
             return
         }
 
+        pausedForLifecycleHold = false
         queueState = .running
         drainGeneration += 1
         let generation = drainGeneration
@@ -842,8 +935,9 @@ final class EpisodeAdFreePassCoordinator {
         // failures, profile changes, and memory warnings drop it earlier.
         let retentionStore = entries.first?.deps.transcriptions
         retentionStore?.beginModelRetentionDrain()
+        var endsRetentionOnExit = true
         defer {
-            if let retentionStore {
+            if endsRetentionOnExit, let retentionStore {
                 Task { await retentionStore.endModelRetentionDrain() }
             }
         }
@@ -890,6 +984,8 @@ final class EpisodeAdFreePassCoordinator {
             lastPublishedStage = nil
             activeTranscriptionEngine = entry.deps.transcriptionEngine
             activeTranscriptionModelIdentity = nil
+            lifecycleHoldEpisodeID = nil
+            ownedTranscription = nil
             AdFreePassBackgroundRunLog.record(
                 "queue item starting episodeID=\(entry.item.episodeID) origin=\(entry.item.origin.rawValue) finished=\(finishedItemCount) total=\(drainTotalItemCount)"
             )
@@ -897,7 +993,7 @@ final class EpisodeAdFreePassCoordinator {
                 "transcription engine requested=\(entry.deps.transcriptionEngine.logDescription)"
             )
 
-            let outcome = await runPass(entry)
+            var outcome = await runPass(entry)
             if entry.item.origin == .auto {
                 AutoDetectAdsLog.record("pass ended episodeID=\(entry.item.episodeID) outcome=\(outcome)")
             }
@@ -905,6 +1001,17 @@ final class EpisodeAdFreePassCoordinator {
             guard generation == drainGeneration else {
                 return
             }
+
+            // The mark, not the record, decides: a start stopped before its
+            // record existed reads as a failed transcription. A cancelled
+            // drain (the listener's cancel, a card expiry) is never a hold.
+            if lifecycleHoldEpisodeID == entry.item.episodeID,
+               outcome.isStoppedTranscription,
+               !Task.isCancelled {
+                outcome = .heldForLifecycle
+            }
+            lifecycleHoldEpisodeID = nil
+            ownedTranscription = nil
 
             if isBackgroundProtected(),
                entry.deps.transcriptions.lastEnvironmentalComputeFallbackEpisodeID == entry.item.episodeID {
@@ -945,6 +1052,24 @@ final class EpisodeAdFreePassCoordinator {
                     removePersistedItem(episodeID: entry.item.episodeID, modelContext: entry.deps.modelContext)
                 }
                 endDrain(state: entries.isEmpty ? .idle : .pausedInterrupted, terminal: .interrupted)
+                return
+            case .heldForLifecycle:
+                // A start stopped before its record read as a failure.
+                clearFailure(episodeID: entry.item.episodeID)
+                setStage(.interrupted)
+                entries.insert(entry, at: 0)
+                pausedForEnvironmentalInterrupt = true
+                pausedForLifecycleHold = true
+                AdFreePassBackgroundRunLog.record("queue item held episodeID=\(entry.item.episodeID) hold=lifecycle")
+                endDrain(state: .pausedInterrupted, terminal: .interrupted)
+                // The listener may have pressed play again, or opened the
+                // app, while the transcription was still stopping. A resume
+                // starts the next drain, which opens its own retention, so
+                // this drain's retention ends first: ended afterwards, it
+                // would close the next drain's.
+                endsRetentionOnExit = false
+                await retentionStore?.endModelRetentionDrain()
+                resumeLifecycleHoldIfAllowed()
                 return
             case .keyRequired(let reason):
                 recordOutcome(AdFreePassQueueItemOutcome(
@@ -1040,6 +1165,9 @@ final class EpisodeAdFreePassCoordinator {
                     modelContext: deps.modelContext
                 )
             }
+            // The transcript is in hand; a hold asked for a moment too late
+            // does not turn what follows into one.
+            lifecycleHoldEpisodeID = nil
             try await completedAnalysis(
                 for: transcriptDocument,
                 transcriptions: deps.transcriptions,
@@ -1781,6 +1909,13 @@ final class EpisodeAdFreePassCoordinator {
         guard !didStartTranscription else {
             throw secondPassError()
         }
+        // A drain that lost its reason to run while it downloaded or
+        // analysed must not start transcribing with nobody there.
+        if activeItem?.origin.isUnattended == true, !allowsUnattendedWork() {
+            lifecycleHoldEpisodeID = episode.episodeID
+            AdFreePassBackgroundRunLog.record("queue admission refused episodeID=\(episode.episodeID)")
+            throw PassStop.interrupted
+        }
 
         try await startTranscription(
             episode,
@@ -1826,7 +1961,7 @@ final class EpisodeAdFreePassCoordinator {
         // cancel or failure restores it, and an interruption restores it and
         // keeps the partial to resume from (R5).
         let replacesCompletedTranscript = transcriptions.record(for: episode.episodeID)?.state == .completed
-        transcriptions.startTranscription(
+        let didStart = transcriptions.startTranscription(
             episode,
             downloadRecord: downloadRecord,
             localFileURL: localFileURL,
@@ -1836,9 +1971,19 @@ final class EpisodeAdFreePassCoordinator {
             runLanguageCode: transcriptionPlan.runLanguageCode,
             initialComputeProfile: initialComputeProfile,
             priorCompletedTranscript: replacesCompletedTranscript ? .preserveKeepingInterruptedPartial : .discard,
+            priority: Self.transcriptionPriority(for: activeItem?.origin),
             localReservation: localReservation,
             modelContext: modelContext
         )
+        if didStart, let runID = transcriptions.activeRunID {
+            ownedTranscription = OwnedTranscription(transcriptions: transcriptions, runID: runID)
+        }
+    }
+
+    /// Work nobody is waiting on runs at `.utility`, the priority measured
+    /// stall-free beside playback; a manual item keeps the inherited one.
+    private static func transcriptionPriority(for origin: AdFreePassQueueOrigin?) -> TaskPriority? {
+        origin?.isUnattended == true ? .utility : nil
     }
 
     /// What the pass reports when its own transcription left the episode

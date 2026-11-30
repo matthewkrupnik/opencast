@@ -2441,6 +2441,302 @@ struct EpisodeAdFreePassCoordinatorTests {
         })
     }
 
+    // MARK: - Unattended items
+
+    @Test(
+        "A lifecycle hold keeps the unattended item at the head with its record, however its own transcription stops, and the playback entry point resumes it",
+        arguments: HeldTranscription.allCases, TestQueueOrigin.unattended
+    )
+    func lifecycleHoldKeepsItemAndResumes(stop: HeldTranscription, origin: TestQueueOrigin) async throws {
+        let transcriber = FirstRunHoldingTranscriber(heldRunCount: stop == .beforeRecord ? 0 : 1)
+        let fixture = try await makeFixture(
+            downloader: ScriptedEpisodeAudioDownloader(contents: nil),
+            transcriber: transcriber,
+            loadsStores: false
+        )
+        let episode = makeEpisode(episodeID: "unattended-hold-\(stop)-\(origin)")
+        let contents = Data("current audio".utf8)
+        if stop == .replacement {
+            _ = try await seedDetachedTranscript(for: episode, contents: contents, fixture: fixture)
+        } else {
+            try insertCompletedDownload(
+                for: episode,
+                fileStore: fixture.downloadFileStore,
+                context: fixture.context,
+                contents: contents,
+                isHashed: true
+            )
+            await fixture.loadStores()
+        }
+        var mayRun = true
+        fixture.coordinator.allowsUnattendedWork = { mayRun }
+        var terminals: [AdFreePassQueueTerminalOutcome] = []
+        fixture.coordinator.onQueueTerminal = { terminals.append($0) }
+        if stop == .beforeRecord {
+            // The first transcribing stage publishes in the same turn as the
+            // start, before the store's run has hashed its source.
+            var didHold = false
+            fixture.coordinator.onStageChange = { stage, _ in
+                guard case .transcribing = stage, !didHold else {
+                    return
+                }
+                didHold = true
+                mayRun = false
+                fixture.coordinator.holdActiveItemForLifecycle(modelContext: fixture.context)
+            }
+        }
+
+        fixture.enqueue(episode, origin: origin.origin)
+        if stop != .beforeRecord {
+            #expect(await waitUntil { transcriber.requestCount == 1 })
+            #expect(fixture.coordinator.ownsUnattendedActiveTranscription)
+            mayRun = false
+            fixture.coordinator.holdActiveItemForLifecycle(modelContext: fixture.context)
+        }
+
+        #expect(await waitUntil { fixture.coordinator.queueState == .pausedInterrupted })
+        #expect(fixture.coordinator.isQueuePausedForEnvironmentalInterrupt)
+        #expect(fixture.coordinator.isHoldingUnattendedItem)
+        #expect(fixture.coordinator.queueItems.map(\.episodeID) == [episode.episodeID])
+        #expect(fixture.coordinator.drainOutcomes.isEmpty)
+        #expect(terminals == [.interrupted])
+        #expect(try fixture.context.fetch(FetchDescriptor<AdFreePassQueueItemRecord>()).map(\.episodeID) == [episode.episodeID])
+        #expect(fixture.presentation(for: episode) == .pausedInBackground)
+        switch stop {
+        case .fresh:
+            let record = try #require(fixture.transcriptions.record(for: episode.episodeID))
+            #expect(record.state == .interrupted)
+            #expect(record.errorMessage == EpisodeTranscriptionStore.environmentalInterruptMessage)
+        case .replacement:
+            #expect(fixture.transcriptions.record(for: episode.episodeID)?.state == .completed)
+        case .beforeRecord:
+            #expect(transcriber.requestCount == 0)
+            #expect(fixture.transcriptions.record(for: episode.episodeID) == nil)
+        }
+
+        // Still not allowed: the playback entry point leaves it held.
+        fixture.coordinator.resumeLifecycleHoldIfAllowed()
+        #expect(fixture.coordinator.queueState == .pausedInterrupted)
+
+        mayRun = true
+        fixture.coordinator.resumeLifecycleHoldIfAllowed()
+
+        #expect(await fixture.waitForDrain())
+        #expect(fixture.coordinator.drainOutcomes.map(\.kind) == [.completed(zoneCount: 1)])
+        #expect(fixture.transcriptions.record(for: episode.episodeID)?.sourceFileSHA256 == OpenCastSHA256.hash(contents))
+        #expect(try fixture.context.fetch(FetchDescriptor<AdFreePassQueueItemRecord>()).isEmpty)
+    }
+
+    @Test("A lifecycle hold leaves a manual item's transcription and one the pass joined running")
+    func lifecycleHoldLeavesManualAndJoinedRuns() async throws {
+        let transcriber = FirstRunHoldingTranscriber(heldRunCount: 2)
+        let fixture = try await makeFixture(
+            downloader: ScriptedEpisodeAudioDownloader(contents: nil),
+            transcriber: transcriber,
+            loadsStores: false
+        )
+        let manual = makeEpisode(episodeID: "unattended-hold-manual")
+        let joined = makeEpisode(episodeID: "unattended-hold-joined")
+        var downloadRecords: [String: EpisodeDownloadRecord] = [:]
+        for episode in [manual, joined] {
+            downloadRecords[episode.episodeID] = try insertCompletedDownload(
+                for: episode,
+                fileStore: fixture.downloadFileStore,
+                context: fixture.context,
+                isHashed: true
+            )
+        }
+        await fixture.loadStores()
+        fixture.coordinator.allowsUnattendedWork = { false }
+
+        fixture.enqueue(manual)
+        #expect(await waitUntil { transcriber.requestCount == 1 })
+        #expect(!fixture.coordinator.ownsUnattendedActiveTranscription)
+        fixture.coordinator.holdActiveItemForLifecycle(modelContext: fixture.context)
+        transcriber.finishHeldRun()
+        #expect(await fixture.waitForDrain())
+        #expect(fixture.coordinator.drainOutcomes.map(\.kind) == [.completed(zoneCount: 1)])
+
+        // Generate Transcript already transcribing the episode: the pass
+        // joins that run and never starts its own.
+        let downloadRecord = try #require(downloadRecords[joined.episodeID])
+        let fileURL = try #require(fixture.downloads.localFileURL(for: downloadRecord))
+        #expect(fixture.transcriptions.startTranscription(
+            joined,
+            downloadRecord: downloadRecord,
+            localFileURL: fileURL,
+            modelSummary: fixture.modelInstaller.summary,
+            modelContext: fixture.context
+        ))
+        #expect(await waitUntil { transcriber.requestCount == 2 })
+        fixture.enqueue(joined, origin: .auto)
+        #expect(await waitUntil {
+            guard case .transcribing = fixture.coordinator.currentStage else {
+                return false
+            }
+            return fixture.coordinator.activeEpisodeID == joined.episodeID
+        })
+        #expect(!fixture.coordinator.ownsUnattendedActiveTranscription)
+        fixture.coordinator.holdActiveItemForLifecycle(modelContext: fixture.context)
+        transcriber.finishHeldRun()
+
+        #expect(await fixture.waitForDrain())
+        #expect(fixture.coordinator.drainOutcomes.map(\.kind) == [.completed(zoneCount: 1)])
+        #expect(!fixture.coordinator.isQueuePausedForEnvironmentalInterrupt)
+        #expect(transcriber.requestCount == 2)
+    }
+
+    @Test("An unattended item that may not run is held without starting its transcription; a manual item is never asked")
+    func admissionRefusalHoldsWithoutStarting() async throws {
+        let transcriber = FirstRunHoldingTranscriber(heldRunCount: 0)
+        let fixture = try await makeFixture(
+            downloader: ScriptedEpisodeAudioDownloader(contents: nil),
+            transcriber: transcriber,
+            loadsStores: false
+        )
+        let manual = makeEpisode(episodeID: "unattended-admission-manual")
+        let unattended = makeEpisode(episodeID: "unattended-admission-auto")
+        for episode in [manual, unattended] {
+            try insertCompletedDownload(
+                for: episode,
+                fileStore: fixture.downloadFileStore,
+                context: fixture.context,
+                isHashed: true
+            )
+        }
+        await fixture.loadStores()
+        var askCount = 0
+        var mayRun = false
+        fixture.coordinator.allowsUnattendedWork = {
+            askCount += 1
+            return mayRun
+        }
+
+        fixture.enqueue(manual)
+        #expect(await fixture.waitForDrain())
+        #expect(askCount == 0)
+        #expect(transcriber.requestCount == 1)
+
+        var terminals: [AdFreePassQueueTerminalOutcome] = []
+        fixture.coordinator.onQueueTerminal = { terminals.append($0) }
+        fixture.enqueue(unattended, origin: .auto)
+
+        #expect(await waitUntil { fixture.coordinator.queueState == .pausedInterrupted })
+        #expect(askCount > 0)
+        #expect(transcriber.requestCount == 1)
+        #expect(fixture.coordinator.isHoldingUnattendedItem)
+        #expect(fixture.coordinator.queueItems.map(\.episodeID) == [unattended.episodeID])
+        #expect(terminals == [.interrupted])
+        #expect(fixture.coordinator.drainOutcomes.isEmpty)
+        #expect(try fixture.context.fetch(FetchDescriptor<AdFreePassQueueItemRecord>()).map(\.episodeID) == [unattended.episodeID])
+        #expect(fixture.presentation(for: unattended) == .pausedInBackground)
+
+        mayRun = true
+        fixture.coordinator.resumeLifecycleHoldIfAllowed()
+
+        #expect(await fixture.waitForDrain())
+        #expect(fixture.coordinator.drainOutcomes.map(\.kind) == [.completed(zoneCount: 1)])
+        #expect(transcriber.requestCount == 2)
+    }
+
+    @Test("A lifecycle hold that lands while the item may run again resumes at once")
+    func lifecycleHoldResumesAtLanding() async throws {
+        let transcriber = FirstRunHoldingTranscriber(heldRunCount: 1)
+        let fixture = try await makeFixture(
+            downloader: ScriptedEpisodeAudioDownloader(contents: nil),
+            transcriber: transcriber,
+            loadsStores: false
+        )
+        let episode = makeEpisode(episodeID: "unattended-hold-landing")
+        try insertCompletedDownload(
+            for: episode,
+            fileStore: fixture.downloadFileStore,
+            context: fixture.context,
+            isHashed: true
+        )
+        await fixture.loadStores()
+        var mayRun = true
+        fixture.coordinator.allowsUnattendedWork = { mayRun }
+        var terminals: [AdFreePassQueueTerminalOutcome] = []
+        fixture.coordinator.onQueueTerminal = { terminals.append($0) }
+
+        fixture.enqueue(episode, origin: .auto)
+        #expect(await waitUntil { transcriber.requestCount == 1 })
+        mayRun = false
+        fixture.coordinator.holdActiveItemForLifecycle(modelContext: fixture.context)
+        // Playback came back while the run was still stopping.
+        mayRun = true
+
+        #expect(await fixture.waitForDrain())
+        #expect(terminals == [.interrupted, .drained(completedCount: 1, failedCount: 0)])
+        #expect(transcriber.requestCount == 2)
+        // The held drain's retention ended before the next drain opened its
+        // own, so the next drain ran with its retention open.
+        #expect(transcriber.drainRetentionAtRequests == [true, true])
+    }
+
+    @Test("A hold after a compute failure waits for the app: neither the playback entry point nor its landing resumes it")
+    func computeFailureHoldWaitsForTheApp() async throws {
+        let transcriber = ComputeFailureEpisodeTranscriber(failingRequestCount: 2)
+        let fixture = try await makeFixture(
+            downloader: ImmediateEpisodeAudioDownloader(contents: Data("downloaded audio".utf8)),
+            transcriber: transcriber,
+            failureEnvironment: EpisodeTranscriptionFailureEnvironment(
+                sceneState: .background,
+                isProtectedDataAvailable: true
+            )
+        )
+        let episode = makeEpisode(episodeID: "unattended-compute-hold")
+        var terminals: [AdFreePassQueueTerminalOutcome] = []
+        fixture.coordinator.onQueueTerminal = { terminals.append($0) }
+
+        fixture.enqueue(episode, origin: .auto)
+
+        #expect(await waitUntil { fixture.coordinator.queueState == .pausedInterrupted })
+        #expect(fixture.coordinator.isHoldingUnattendedItem)
+        #expect(terminals == [.interrupted])
+        fixture.coordinator.resumeLifecycleHoldIfAllowed()
+        #expect(fixture.coordinator.queueState == .pausedInterrupted)
+
+        fixture.coordinator.resumeQueueForEnvironmentalAutoResume()
+
+        #expect(await fixture.waitForDrain())
+        #expect(fixture.coordinator.drainOutcomes.map(\.kind) == [.completed(zoneCount: 1)])
+    }
+
+    @Test(
+        "Unattended items transcribe at utility priority; a manual item keeps the inherited one",
+        arguments: TestQueueOrigin.allCases
+    )
+    func unattendedTranscriptionRunsAtUtility(origin: TestQueueOrigin) async throws {
+        let transcriber = CompletingEpisodeTranscriber()
+        let fixture = try await makeFixture(
+            downloader: ScriptedEpisodeAudioDownloader(contents: nil),
+            transcriber: transcriber,
+            loadsStores: false
+        )
+        let episode = makeEpisode(episodeID: "unattended-priority-\(origin)")
+        try insertCompletedDownload(
+            for: episode,
+            fileStore: fixture.downloadFileStore,
+            context: fixture.context,
+            isHashed: true
+        )
+        await fixture.loadStores()
+
+        fixture.enqueue(episode, origin: origin.origin)
+
+        #expect(await fixture.waitForDrain())
+        #expect(fixture.coordinator.drainOutcomes.map(\.kind) == [.completed(zoneCount: 1)])
+        let request = try #require(transcriber.lastRequest)
+        if origin == .manual {
+            #expect(request.priority == nil)
+        } else {
+            #expect(request.priority == .utility)
+            #expect(transcriber.lastBasePriority == .utility)
+        }
+    }
+
     // MARK: - Fixture
 
     @MainActor
@@ -2839,6 +3135,29 @@ enum CancelledTranscription: CaseIterable, Sendable {
     case replacement
 }
 
+/// Where a lifecycle hold stops the queue's own transcription: a first run
+/// with its record, a replacement of a transcript of other bytes, or a start
+/// stopped before its record existed.
+enum HeldTranscription: CaseIterable, Sendable {
+    case fresh
+    case replacement
+    case beforeRecord
+}
+
+enum TestQueueOrigin: CaseIterable, Sendable {
+    case manual
+    case auto
+
+    static let unattended: [TestQueueOrigin] = [.auto]
+
+    var origin: AdFreePassQueueOrigin {
+        switch self {
+        case .manual: .manual
+        case .auto: .auto
+        }
+    }
+}
+
 /// Runs an action, once, at the transcript document read it accepts: the
 /// reader is suspended in the read meanwhile, as at any document load.
 @MainActor
@@ -3083,12 +3402,15 @@ private final class AdFreePassTranscriptionModelInstaller: TranscriptionModelIns
 private final class CompletingEpisodeTranscriber: EpisodeTranscribing, @unchecked Sendable {
     var requestCount = 0
     var lastRequest: EpisodeTranscriptionRunRequest?
+    /// The store's run task, as created: never raised by a waiter.
+    var lastBasePriority: TaskPriority?
 
     func transcribe(
         _ request: EpisodeTranscriptionRunRequest
     ) -> AsyncThrowingStream<EpisodeTranscriptionRunEvent, Error> {
         requestCount += 1
         lastRequest = request
+        lastBasePriority = Task.basePriority
         return Self.completingStream(for: request)
     }
 

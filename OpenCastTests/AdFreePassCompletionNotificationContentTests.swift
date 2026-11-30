@@ -98,6 +98,28 @@ struct AdFreePassCompletionNotificationContentTests {
         #expect(keyRequired.body == "1 episode couldn't be analyzed.")
     }
 
+    @Test("A pause that holds an unattended item to resume by itself posts nothing; any other pause posts as before")
+    func heldUnattendedPauseIsSilent() throws {
+        #expect(AdFreePassCompletionNotificationContent(
+            terminal: .interrupted,
+            outcomes: [],
+            isHoldingUnattendedItem: true
+        ) == nil)
+
+        let manual = try #require(AdFreePassCompletionNotificationContent(
+            terminal: .interrupted,
+            outcomes: [],
+            isHoldingUnattendedItem: false
+        ))
+        #expect(manual.title == "Ad detection paused")
+        // The hold says nothing about a drained queue's results.
+        #expect(AdFreePassCompletionNotificationContent(
+            terminal: .drained(completedCount: 1, failedCount: 0),
+            outcomes: [completedOutcome(episodeID: "a", zoneCount: 1)],
+            isHoldingUnattendedItem: true
+        ) != nil)
+    }
+
     // MARK: - Fixtures
 
     private func makeContent(

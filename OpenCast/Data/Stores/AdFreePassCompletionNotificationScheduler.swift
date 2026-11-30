@@ -16,10 +16,15 @@ struct AdFreePassCompletionNotificationScheduler {
     func scheduleIfNeeded(
         terminal: AdFreePassQueueTerminalOutcome,
         outcomes: [AdFreePassQueueItemOutcome],
-        isSceneActive: Bool
+        isSceneActive: Bool,
+        isHoldingUnattendedItem: Bool = false
     ) async {
         guard !isSceneActive,
-              let content = AdFreePassCompletionNotificationContent(terminal: terminal, outcomes: outcomes),
+              let content = AdFreePassCompletionNotificationContent(
+                  terminal: terminal,
+                  outcomes: outcomes,
+                  isHoldingUnattendedItem: isHoldingUnattendedItem
+              ),
               Self.allowsLocalDelivery(await center.authorizationStatus())
         else {
             return

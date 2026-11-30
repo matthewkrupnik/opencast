@@ -35,6 +35,28 @@ struct AdFreePassCompletionNotificationSchedulerTests {
         #expect(payload?["kind"] as? String == "ad-free-pass")
     }
 
+    @Test("A pause holding an unattended item posts nothing; a manual item's pause posts as before")
+    func heldUnattendedPauseStaysSilent() async throws {
+        let center = FakeAdFreePassNotificationCenter()
+        let scheduler = AdFreePassCompletionNotificationScheduler(center: center)
+
+        await scheduler.scheduleIfNeeded(
+            terminal: .interrupted,
+            outcomes: [],
+            isSceneActive: false,
+            isHoldingUnattendedItem: true
+        )
+        #expect(center.addedRequests.isEmpty)
+
+        await scheduler.scheduleIfNeeded(
+            terminal: .interrupted,
+            outcomes: [],
+            isSceneActive: false
+        )
+        #expect(center.addedRequests.count == 1)
+        #expect(try #require(center.addedRequests.first).content.title == "Ad detection paused")
+    }
+
     @Test("An active scene suppresses scheduling before any settings read")
     func activeSceneSuppresses() async {
         let center = FakeAdFreePassNotificationCenter()
