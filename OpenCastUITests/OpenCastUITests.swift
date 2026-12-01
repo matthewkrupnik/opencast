@@ -2195,7 +2195,12 @@ final class OpenCastUITests: XCTestCase {
         XCTAssertTrue(hero.absentOrWait(timeout: 5), "podcast hero should hide when pull-down opens search")
 
         searchField.typeText("Deterministic UI Episode")
-        assertHittable(seededEpisodeRow(in: app), named: "pull-down search result without scrolling")
+        let result = seededEpisodeRow(in: app)
+        assertExists(result, named: "pull-down search result")
+        // The list is still settling from the pull-down, and a row mid-move
+        // has no hit point, so `isHittable` fails instead of returning false.
+        XCTAssertTrue(waitForStableFrame(of: result), "The pull-down search result should settle")
+        assertHittable(result, named: "pull-down search result without scrolling")
 
         let closeButton = app.buttons["Close"].firstMatch
         assertExists(closeButton, named: "podcast search close button after pull-down")
@@ -5649,6 +5654,18 @@ final class OpenCastUITests: XCTestCase {
         assertHittable(moreActions, named: "Now Playing More Actions menu")
         moreActions.tap()
         let showPlaylist = app.buttons["Go to Seeded Commute"].firstMatch
+        // At this size the menu runs about three pages and opens scrolled to
+        // the end nearest the button, so the item sits above and isn't loaded.
+        // Drag in window points taken once: the item used to find the list
+        // can scroll out of it.
+        let goToEpisode = app.buttons["Go to Episode"].firstMatch
+        assertExists(goToEpisode, named: "Go to Episode More item at Accessibility XXXL")
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        let from = origin.withOffset(CGVector(dx: goToEpisode.frame.midX, dy: goToEpisode.frame.midY))
+        let to = from.withOffset(CGVector(dx: 0, dy: 300))
+        for _ in 0..<4 where !showPlaylist.waitForExistence(timeout: 1) {
+            from.press(forDuration: 0.05, thenDragTo: to)
+        }
         assertExists(showPlaylist, named: "Go to Seeded Commute More item at Accessibility XXXL")
         attachSmokeScreenshot(named: "playlists_source_more_menu_accessibility_xxxl")
         showPlaylist.tap()
