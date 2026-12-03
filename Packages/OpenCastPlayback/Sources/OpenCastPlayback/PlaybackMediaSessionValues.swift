@@ -33,10 +33,13 @@ struct PlaybackMediaSessionValues: Equatable {
     }
 
     var availableCommands: Set<PlaybackMediaCommand.Kind> {
+        // Pause stays available while paused: Siri's audio interruption pauses
+        // playback before Siri sends its pause command, and rejecting that command
+        // makes Siri report a failure even though playback is paused.
         var commands: Set<PlaybackMediaCommand.Kind> = [
-            .togglePlayPause, .skipForward, .skipBackward, .next, .previous, .changeRate
+            .pause, .togglePlayPause, .skipForward, .skipBackward, .next, .previous, .changeRate
         ]
-        commands.insert(state == .playing || state == .buffering ? .pause : .play)
+        if state != .playing && state != .buffering { commands.insert(.play) }
         if duration != nil { commands.insert(.seek) }
         return commands
     }

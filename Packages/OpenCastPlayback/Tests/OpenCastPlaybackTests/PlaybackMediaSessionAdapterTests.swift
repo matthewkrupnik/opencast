@@ -69,6 +69,20 @@ struct PlaybackMediaSessionAdapterTests {
         #expect(actions == ["play", "toggle", "forward", "backward", "backward", "forward", "seek 180.0", "seek 0.0", "rate 1.5", "pause"])
     }
 
+    /// Siri's audio interruption pauses playback before Siri sends its pause command.
+    @Test
+    func pauseSucceedsWhenAlreadyPaused() throws {
+        let adapter = PlaybackMediaSessionAdapter(artworkLoader: ImmediateArtworkLoader())
+        var pauses = 0
+        adapter.install(RemoteCommandHandlers(
+            play: {}, pause: { pauses += 1 }, togglePlayPause: {},
+            skipForward: {}, skipBackward: {}, seek: { _ in }, changeRate: { _ in }
+        ))
+        adapter.publish(PlaybackSnapshot(state: .paused, currentEpisode: episode(duration: 180)), resolvedDuration: nil)
+        try adapter.perform(.pause)
+        #expect(pauses == 1)
+    }
+
     @Test
     func rejectedCommandsDoNotReachPlayback() {
         let adapter = PlaybackMediaSessionAdapter(artworkLoader: ImmediateArtworkLoader())

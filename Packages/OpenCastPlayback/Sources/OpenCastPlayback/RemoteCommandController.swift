@@ -143,7 +143,7 @@ final class RemoteCommandController {
         }
 
         availability.play.isEnabled = hasLoadedContent && !isPlaybackRequested
-        availability.pause.isEnabled = hasLoadedContent && isPlaybackRequested
+        availability.pause.isEnabled = hasLoadedContent
         availability.togglePlayPause.isEnabled = hasLoadedContent
         availability.skipForward.isEnabled = hasLoadedContent
         availability.skipBackward.isEnabled = hasLoadedContent

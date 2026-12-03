@@ -44,7 +44,7 @@ struct RemoteCommandAvailabilityMatrixTests {
                 duration: nil
             ),
             resolvedDuration: nil,
-            expected: ExpectedAvailability(play: true, pause: false, whileLoaded: true, seek: false)
+            expected: ExpectedAvailability(play: true, pause: true, whileLoaded: true, seek: false)
         ),
         MatrixRow(
             name: "failed state",
@@ -54,7 +54,7 @@ struct RemoteCommandAvailabilityMatrixTests {
                 duration: 300
             ),
             resolvedDuration: nil,
-            expected: ExpectedAvailability(play: true, pause: false, whileLoaded: true, seek: true)
+            expected: ExpectedAvailability(play: true, pause: true, whileLoaded: true, seek: true)
         ),
         MatrixRow(
             name: "loading",
@@ -64,7 +64,7 @@ struct RemoteCommandAvailabilityMatrixTests {
                 duration: nil
             ),
             resolvedDuration: 300,
-            expected: ExpectedAvailability(play: true, pause: false, whileLoaded: true, seek: true)
+            expected: ExpectedAvailability(play: true, pause: true, whileLoaded: true, seek: true)
         ),
         MatrixRow(
             name: "buffering",
