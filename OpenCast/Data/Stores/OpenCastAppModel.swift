@@ -225,7 +225,6 @@ final class OpenCastAppModel {
         analysisTransportFixture: AnalysisUITestTransportMode? = nil,
         analysisContinuedTaskScheduler: (any AnalysisContinuedTaskScheduling)? = nil,
         analysisTrialStatusDefaults: UserDefaults = .standard,
-        builtInAnalysisKey: AnalysisProviderKey? = nil,
         playback: AVFoundationPlaybackController? = nil,
         appearanceSettings: AppearanceSettingsStore = AppearanceSettingsStore(),
         appIcon: AppIconStore = AppIconStore(),
@@ -322,8 +321,7 @@ final class OpenCastAppModel {
         analysisTransports = AnalysisTransportFactory(
             policy: analysisPolicy,
             runs: analysisRuns,
-            keys: builtInAnalysisKey.map { BuiltInKeyFallbackStorage(inner: analysisKeys.storage, builtInGoogleKey: $0) }
-                ?? analysisKeys.storage,
+            keys: analysisKeys.storage,
             fixture: analysisTransportFixture
         )
         analysisTaskArbiter = AnalysisContinuedTaskArbiterImpl()
@@ -343,8 +341,7 @@ final class OpenCastAppModel {
             trialStatus: trialStatus,
             trial: analysisTrialConnection,
             trialReachability: trialReachability,
-            runs: analysisRuns,
-            builtInGoogleKey: builtInAnalysisKey
+            runs: analysisRuns
         )
         transcriptAnalysisQueue = TranscriptAnalysisQueue(
             transcriptAnalyses: transcriptAnalyses,
@@ -506,10 +503,11 @@ final class OpenCastAppModel {
         dataNuke.prepareRuntime = { [weak self] in
             await self?.prepareRuntimeForDataNuke()
         }
-        // The fork registers with no analysis servers; Delete Data only
-        // holds App Attest admission closed while it runs.
-        dataNuke.deregisterServices = { [appAttestSuspension] in
+        // Delete Data holds App Attest admission closed while it runs, and
+        // the AdAnalysisWorker (the only analysis server) forgets this install.
+        dataNuke.deregisterServices = { [appAttestSuspension, adAnalyses] in
             appAttestSuspension.suspend()
+            await adAnalyses.deregisterService()
         }
         dataNuke.resetRuntime = { [weak self] modelContext in
             await self?.resetRuntimeStateAfterDataNuke(modelContext: modelContext)
@@ -1981,13 +1979,12 @@ final class OpenCastAppModel {
     }
 
     /// Generate's route check before the disclosure, made without a
-    /// request: with no key for Chapters & Summary, no built-in key and no
-    /// trial route on this build, or a cached trial status that already refuses, the key
+    /// request: with no key for Chapters & Summary and no trial route on
+    /// this build, or a cached trial status that already refuses, the key
     /// screen opens instead and this returns true. Otherwise the run's own
     /// route resolution decides.
     func presentChaptersSummaryKeyScreenIfNoRoute() -> Bool {
-        guard !analysisRoutes.hasBuiltInKey,
-              effectiveAnalysisProvider(for: .chaptersSummary) == nil,
+        guard effectiveAnalysisProvider(for: .chaptersSummary) == nil,
               !AnalysisProvider.allCases.contains(where: analysisKeys.lastReadFailed)
         else {
             return false
@@ -2666,10 +2663,10 @@ final class OpenCastAppModel {
         )
     }
 
-    /// Never with the built-in key: the notice announces the trial, and this
-    /// build has none.
+    /// Never while the AdAnalysisWorker serves runs without a key: the notice
+    /// announces the trial, and this build has none.
     func isAnalysisKeyNoticeDue() -> Bool {
-        !analysisRoutes.hasBuiltInKey && analysisKeyNotice.isNoticeDue(
+        !adAnalyses.isServiceConfigured && analysisKeyNotice.isNoticeDue(
             hasSavedKey: analysisKeys.hasSavedKey,
             reachability: analysisTrialReachability.state
         )

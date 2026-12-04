@@ -71,7 +71,7 @@ nonisolated enum AIServicesCopy {
     static let noticeRowOwnKey = "Uses your own API key"
     static let noticeRowExhausted = noticeRowOwnKey
 
-    static let builtInKeyRow = "Without a key of your own, ad detection and Chapters & Summary use this app's built-in Gemini key"
+    static let adAnalysisServiceRow = "Without a key of your own, ad detection uses Unspliced's ad detection service. Chapters & Summary needs your own key."
 
     /// The trial start as a calendar day in UTC: midnight UTC on 1 January
     /// must not read as 31 December west of Greenwich.

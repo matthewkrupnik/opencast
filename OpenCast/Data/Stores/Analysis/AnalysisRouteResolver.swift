@@ -7,9 +7,10 @@ import OpenCastAnalysisProviders
 /// it has room (or the run is a resume the trial already admitted), else
 /// the key screen. A Keychain read that fails is never "no key", and the
 /// trial is never a fallback for it; nothing here ever routes to
-/// opencast's older analysis services. This build adds one step: with no
-/// saved key, the built-in Google key goes direct before the trial. A saved
-/// key's run reaches the trial in one case only: a Google key that Google
+/// opencast's older analysis services. (With no saved key and no trial, this
+/// build's ad detection goes to its AdAnalysisWorker; the store decides that
+/// from a `proxyUnavailable` answer.) A saved key's run reaches the trial in
+/// one case only: a Google key that Google
 /// itself names free tier, which the ad-detection store asks for through
 /// `resolveHandover` (never in this build, which has no trial service).
 final class AnalysisRouteResolver {
@@ -20,7 +21,6 @@ final class AnalysisRouteResolver {
     private let trial: any AnalysisTrialConnecting
     private let trialReachability: AnalysisTrialReachability
     private let runs: AnalysisRunRecordStore
-    private let builtInGoogleKey: AnalysisProviderKey?
     private let now: () -> Date
 
     init(
@@ -31,7 +31,6 @@ final class AnalysisRouteResolver {
         trial: any AnalysisTrialConnecting,
         trialReachability: AnalysisTrialReachability,
         runs: AnalysisRunRecordStore,
-        builtInGoogleKey: AnalysisProviderKey? = nil,
         now: @escaping () -> Date = { Date.now }
     ) {
         self.keys = keys
@@ -41,13 +40,7 @@ final class AnalysisRouteResolver {
         self.trial = trial
         self.trialReachability = trialReachability
         self.runs = runs
-        self.builtInGoogleKey = builtInGoogleKey
         self.now = now
-    }
-
-    /// Whether runs without a saved key go direct on the built-in key.
-    var hasBuiltInKey: Bool {
-        builtInGoogleKey != nil
     }
 
     /// Whether this build and device can use a trial route at all; no
@@ -122,9 +115,6 @@ final class AnalysisRouteResolver {
         if let direct = directResolution(feature: feature, snapshot: snapshot) {
             return direct
         }
-        if let builtIn = builtInResolution(feature: feature, snapshot: snapshot) {
-            return builtIn
-        }
         let trialResolution = await trialResolution(feature: feature, snapshot: snapshot)
         // A key saved while the trial was being asked about wins over
         // whatever the trial answered.
@@ -198,24 +188,6 @@ final class AnalysisRouteResolver {
         )
     }
 
-    /// The direct Google route on the built-in key, when this build has one
-    /// and the bundle has a Google entry for `feature`.
-    private func builtInResolution(feature: AnalysisFeature, snapshot: AnalysisPolicySnapshot) -> AnalysisRouteResolution? {
-        guard let builtInGoogleKey,
-              let routePolicy = Self.directPolicy(feature: feature, provider: .google, snapshot: snapshot)
-        else {
-            return nil
-        }
-        return AnalysisRouteResolution(
-            feature: feature,
-            route: .direct(provider: .google),
-            policy: routePolicy,
-            key: builtInGoogleKey,
-            resumingRunID: nil,
-            trialExchange: nil
-        )
-    }
-
     /// The resumed run's route, when its route and policy still apply;
     /// `nil` to resolve it as a new run.
     private func resume(_ record: AnalysisRunRecord, snapshot: AnalysisPolicySnapshot) async -> AnalysisRouteResolution? {
@@ -230,7 +202,6 @@ final class AnalysisRouteResolver {
             let key: AnalysisProviderKey?
             do {
                 key = try keys.key(for: record.provider)
-                    ?? (record.provider == .google ? builtInGoogleKey : nil)
             } catch {
                 return .keyRequired(.keychainUnreadable, feature: record.feature)
             }

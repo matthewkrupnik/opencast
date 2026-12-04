@@ -1,4 +1,5 @@
 import Foundation
+import OpenCastAnalysis
 import OpenCastTranscription
 import SwiftData
 import Testing
@@ -131,6 +132,100 @@ struct EpisodeAdAnalysisPollingTests {
             fixture.store.record(for: fixture.episodeID)?.state == .failed
         })
         #expect(fixture.store.record(for: fixture.episodeID)?.failureKind == .capExceeded)
+    }
+
+    @Test("Without a listener key, a synchronous worker answer completes the analysis with no device run")
+    func serviceCompletedAnswerInstallsWithoutDeviceRun() async throws {
+        let fixture = try makeServiceFixture(episodeID: "service-completed", submit: .completed, pollSteps: [])
+
+        fixture.store.startAnalysis(transcript: fixture.transcript, modelContext: fixture.context)
+
+        #expect(await waitUntil(fixture.store) {
+            !fixture.store.hasActiveJob && fixture.store.record(for: fixture.transcript.episodeID)?.state == .completed
+        })
+        let request = try #require(await fixture.client.submittedRequests().first)
+        #expect(request.asyncSupported == true)
+        #expect(request.retryFailed == true)
+        #expect(request.transcript.fingerprint == fixture.store.record(for: fixture.transcript.episodeID)?.transcriptFingerprint)
+        #expect(await fixture.client.pollCount() == 0)
+        #expect(fixture.store.document(for: fixture.transcript.episodeID)?.requestID == "polled-response")
+        #expect(fixture.environment.sends.count == 0)
+        #expect(fixture.environment.runs.records(limit: 10).isEmpty)
+        #expect(fixture.environment.presentedReasons.isEmpty)
+    }
+
+    @Test("Without a listener key, an accepted worker job is stored before its polls and completes")
+    func serviceAcceptedJobIsStoredAndPolled() async throws {
+        let fixture = try makeServiceFixture(
+            episodeID: "service-accepted",
+            submit: .accepted,
+            pollSteps: [.running(pollAfter: 0), .completed]
+        )
+
+        fixture.store.startAnalysis(transcript: fixture.transcript, modelContext: fixture.context)
+
+        #expect(await waitUntil(fixture.store) {
+            !fixture.store.hasActiveJob && fixture.store.record(for: fixture.transcript.episodeID)?.state == .completed
+        })
+        let record = try #require(fixture.store.record(for: fixture.transcript.episodeID))
+        let handle = "a3.20261020b.\(record.transcriptFingerprint)"
+        #expect(await fixture.client.polledJobIDs() == [handle, handle])
+        #expect(record.jobAcceptedAt == nil)
+        #expect(fixture.environment.sends.count == 0)
+    }
+
+    @Test("A worker cap refusal fails the run as capped and opens no key screen")
+    func serviceCapRefusalFailsAsCapped() async throws {
+        let fixture = try makeServiceFixture(
+            episodeID: "service-cap",
+            submit: .http(statusCode: 429, code: "daily_request_cap_exceeded"),
+            pollSteps: []
+        )
+
+        fixture.store.startAnalysis(transcript: fixture.transcript, modelContext: fixture.context)
+
+        #expect(await waitUntil(fixture.store) {
+            !fixture.store.hasActiveJob && fixture.store.record(for: fixture.transcript.episodeID)?.state == .failed
+        })
+        #expect(fixture.store.record(for: fixture.transcript.episodeID)?.failureKind == .capExceeded)
+        #expect(fixture.environment.presentedReasons.isEmpty)
+    }
+
+    @Test("A listener key keeps the run on the device even with a worker configured")
+    func listenerKeyRunsOnDevice() async throws {
+        let fixture = try makeServiceFixture(
+            episodeID: "service-direct",
+            submit: .completed,
+            pollSteps: [],
+            route: .direct(provider: .google)
+        )
+
+        fixture.store.startAnalysis(transcript: fixture.transcript, modelContext: fixture.context)
+
+        #expect(await waitUntil(fixture.store) {
+            !fixture.store.hasActiveJob && fixture.store.record(for: fixture.transcript.episodeID)?.state == .completed
+        })
+        #expect(await fixture.client.submittedRequests().isEmpty)
+        #expect(fixture.environment.sends.count > 0)
+    }
+
+    @Test("With no worker configured, a run without a key opens the key screen")
+    func noWorkerShowsKeyScreen() async throws {
+        let container = try OpenCastModelContainerFactory.make(inMemory: true)
+        let context = ModelContext(container)
+        let directory = try makeTemporaryDirectory()
+        let transcript = makeTranscript(episodeID: "service-none")
+        try writeTranscript(transcript, directory: directory, context: context)
+        let environment = ScriptedAdAnalysisRunEnvironment()
+        environment.route = .keyRequired(.proxyUnavailable)
+        let store = makeStore(client: NoServiceEpisodeAdAnalysisClient(), directory: directory, environment: environment)
+
+        store.startAnalysis(transcript: transcript, modelContext: context)
+
+        #expect(await waitUntil(store) {
+            !store.hasActiveJob && store.record(for: transcript.episodeID)?.state == .failed
+        })
+        #expect(environment.presentedReasons == [.proxyUnavailable])
     }
 
     @Test("A model timeout without an output document remains a Retry error after reopening the store")
@@ -482,6 +577,32 @@ struct EpisodeAdAnalysisPollingTests {
         )
     }
 
+    private struct ServiceFixture {
+        let context: ModelContext
+        let transcript: EpisodeTranscriptDocument
+        let client: SubmittingEpisodeAdAnalysisClient
+        let environment: ScriptedAdAnalysisRunEnvironment
+        let store: EpisodeAdAnalysisStore
+    }
+
+    private func makeServiceFixture(
+        episodeID: String,
+        submit: SubmitStep,
+        pollSteps: [PollingPollStep],
+        route: AnalysisRoute = .keyRequired(.proxyUnavailable)
+    ) throws -> ServiceFixture {
+        let container = try OpenCastModelContainerFactory.make(inMemory: true)
+        let context = ModelContext(container)
+        let directory = try makeTemporaryDirectory()
+        let transcript = makeTranscript(episodeID: episodeID)
+        try writeTranscript(transcript, directory: directory, context: context)
+        let client = SubmittingEpisodeAdAnalysisClient(submit: submit, polls: PollingEpisodeAdAnalysisClient(pollSteps: pollSteps))
+        let environment = ScriptedAdAnalysisRunEnvironment()
+        environment.route = route
+        let store = makeStore(client: client, directory: directory, environment: environment)
+        return ServiceFixture(context: context, transcript: transcript, client: client, environment: environment, store: store)
+    }
+
     private func makeStore(
         client: some EpisodeAdAnalysisClient,
         directory: URL,
@@ -753,7 +874,7 @@ private actor PollingEpisodeAdAnalysisClient: EpisodeAdAnalysisClient {
         }
     }
 
-    private static func response(kind: EpisodeAdAnalysisSpanKind) -> EpisodeAdAnalysisAPIResponse {
+    static func response(kind: EpisodeAdAnalysisSpanKind) -> EpisodeAdAnalysisAPIResponse {
         EpisodeAdAnalysisAPIResponse(
             schemaVersion: 1,
             requestID: "polled-response",
@@ -774,5 +895,53 @@ private actor PollingEpisodeAdAnalysisClient: EpisodeAdAnalysisClient {
             warnings: [],
             usage: nil
         )
+    }
+}
+
+private enum SubmitStep: Sendable {
+    case completed
+    case accepted
+    case http(statusCode: Int, code: String)
+}
+
+/// A configured worker: scripted submits, polls answered by the polling client.
+private actor SubmittingEpisodeAdAnalysisClient: EpisodeAdAnalysisClient {
+    private let submit: SubmitStep
+    private let polls: PollingEpisodeAdAnalysisClient
+    private var requests: [EpisodeAdAnalysisAPIRequest] = []
+
+    init(submit: SubmitStep, polls: PollingEpisodeAdAnalysisClient) {
+        self.submit = submit
+        self.polls = polls
+    }
+
+    nonisolated var isConfigured: Bool { true }
+
+    func analyze(_ request: EpisodeAdAnalysisAPIRequest) async throws -> EpisodeAdAnalysisSubmitOutcome {
+        requests.append(request)
+        switch submit {
+        case .completed:
+            return .completed(PollingEpisodeAdAnalysisClient.response(kind: .hostReadAd))
+        case .accepted:
+            return .accepted(jobID: "a3.20261020b.\(request.transcript.fingerprint)", pollAfter: 0)
+        case .http(let statusCode, let code):
+            throw EpisodeAdAnalysisHTTPError(statusCode: statusCode, code: code, detail: nil)
+        }
+    }
+
+    func pollJob(id: String) async throws -> EpisodeAdAnalysisJobPollOutcome {
+        try await polls.pollJob(id: id)
+    }
+
+    func submittedRequests() -> [EpisodeAdAnalysisAPIRequest] {
+        requests
+    }
+
+    func pollCount() async -> Int {
+        await polls.pollCount()
+    }
+
+    func polledJobIDs() async -> [String] {
+        await polls.polledJobIDs()
     }
 }

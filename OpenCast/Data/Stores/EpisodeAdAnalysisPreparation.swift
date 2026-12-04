@@ -6,6 +6,8 @@ nonisolated struct EpisodeAdAnalysisPreparation: Sendable {
     let fingerprint: String
     let relativePath: String
     let request: AdAnalysisRequest
+    /// The same input as the AdAnalysisWorker reads it.
+    let serviceRequest: EpisodeAdAnalysisAPIRequest
     /// Identifies every input the run depends on; a resume needs the same.
     let inputDigest: String
 }

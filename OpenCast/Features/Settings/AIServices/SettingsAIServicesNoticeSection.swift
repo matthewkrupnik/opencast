@@ -5,15 +5,15 @@ import SwiftUI
 /// until a key is saved (seeing the one-time notice does not hide it) and
 /// only where the trial service is reachable, so it appears once that is
 /// known. With a Google key that Google named free tier, the mark takes its
-/// place; with neither there is no row and no space. With the built-in key
-/// and no saved key it says the built-in key is in use instead.
+/// place; with neither there is no row and no space. With the AdAnalysisWorker
+/// configured and no saved key it says ad detection uses it instead.
 struct SettingsAIServicesNoticeSection: View {
     @Environment(OpenCastAppModel.self) private var appModel
 
     var body: some View {
-        if appModel.analysisRoutes.hasBuiltInKey, !appModel.analysisKeys.hasSavedKey {
+        if appModel.adAnalyses.isServiceConfigured, !appModel.analysisKeys.hasSavedKey {
             Section {
-                Label(AIServicesCopy.builtInKeyRow, systemImage: "info.circle")
+                Label(AIServicesCopy.adAnalysisServiceRow, systemImage: "info.circle")
                     .accessibilityIdentifier("AI Services Notice Row")
             }
         } else if let freeTierDay {
@@ -21,7 +21,7 @@ struct SettingsAIServicesNoticeSection: View {
                 Label(markText(day: freeTierDay), systemImage: "info.circle")
                     .accessibilityIdentifier("AI Services Free Tier Mark")
             }
-        } else if !appModel.analysisRoutes.hasBuiltInKey, appModel.analysisKeyNotice.showsSettingsNoticeRow(
+        } else if !appModel.adAnalyses.isServiceConfigured, appModel.analysisKeyNotice.showsSettingsNoticeRow(
             hasSavedKey: appModel.analysisKeys.hasSavedKey,
             reachability: appModel.analysisTrialReachability.state
         ) {

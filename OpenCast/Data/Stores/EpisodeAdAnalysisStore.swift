@@ -6,10 +6,10 @@ import OpenCastAnalysisProviders
 import OpenCastTranscription
 import SwiftData
 
-/// Promo and ad analysis of each episode's transcript. A new analysis runs
-/// on the device, on the route its run environment resolves (the
-/// listener's key or the built-in key), under a run record written before
-/// its first send.
+/// Promo and ad analysis of each episode's transcript. With a key of the
+/// listener's own, a new analysis runs on the device under a run record
+/// written before its first send; without one it goes to the AdAnalysisWorker
+/// when this build has one.
 @Observable
 final class EpisodeAdAnalysisStore {
     @ObservationIgnored private let recordSet = AnalysisRecordSet<EpisodeAdAnalysisRecord>(descriptors: EpisodeAdAnalysisStore.fetchDescriptors)
@@ -74,6 +74,17 @@ final class EpisodeAdAnalysisStore {
 
     deinit {
         activeTask?.cancel()
+    }
+
+    /// Whether runs without a key of the listener's own go to the AdAnalysisWorker.
+    var isServiceConfigured: Bool {
+        client.isConfigured
+    }
+
+    /// Delete Data: the worker forgets this install. Best effort: a failure
+    /// leaves only the key rows, which hold no transcript or result.
+    func deregisterService() async {
+        try? await client.deregisterInstall()
     }
 
     var canStartAnalysis: Bool {
@@ -637,6 +648,20 @@ final class EpisodeAdAnalysisStore {
             }
             let resolved = await environment.resolveRoute(resumingRunID: resumableRunID)
             try ensureOwnsActiveRun(episodeID: document.episodeID, runID: runID)
+
+            // No key of the listener's own: the AdAnalysisWorker runs it.
+            if resolved.keyRequiredReason == .proxyUnavailable, client.isConfigured {
+                closeOpenRuns(episodeID: document.episodeID, environment: environment, modelContext: modelContext)
+                try beginEpisodeRecord(document, preparation: preparation, modelContext: modelContext)
+                try await runOnService(
+                    transcript: document,
+                    preparation: preparation,
+                    retryFailed: retryFailed,
+                    runID: runID,
+                    modelContext: modelContext
+                )
+                return
+            }
 
             // Before the first wait below: Remove in AI Services finds the
             // run through this, and a removal during the wait must not miss it.
@@ -1370,13 +1395,14 @@ final class EpisodeAdAnalysisStore {
             episodeID: document.episodeID,
             transcriptFingerprint: fingerprint
         )
-        let input = try Self.pipelineInput(Self.makeRequest(
+        let serviceRequest = Self.makeRequest(
             transcript: document,
             episode: episode,
             segments: segments,
             fingerprint: fingerprint,
             requestID: UUID().uuidString
-        ))
+        )
+        let input = try Self.pipelineInput(serviceRequest)
         SoundLabResponsivenessDiagnostics.mark(
             "analysis-normalize-fingerprint-end",
             episodeID: document.episodeID
@@ -1388,6 +1414,7 @@ final class EpisodeAdAnalysisStore {
             fingerprint: fingerprint,
             relativePath: relativePath,
             request: input.request,
+            serviceRequest: serviceRequest,
             inputDigest: input.digest
         )
     }
@@ -1533,6 +1560,84 @@ final class EpisodeAdAnalysisStore {
                 modelContext: modelContext
             )
         }
+    }
+
+    /// Submits to the AdAnalysisWorker and installs its answer. An accepted
+    /// job's handle is stored before the first poll, so a relaunch polls the
+    /// same job instead of submitting again.
+    private func runOnService(
+        transcript document: EpisodeTranscriptDocument,
+        preparation: EpisodeAdAnalysisPreparation,
+        retryFailed: Bool,
+        runID: UUID,
+        modelContext: ModelContext
+    ) async throws {
+        var request = preparation.serviceRequest
+        request.asyncSupported = true
+        request.retryFailed = retryFailed
+        let submitOutcome: EpisodeAdAnalysisSubmitOutcome
+        do {
+            submitOutcome = try await client.analyze(request)
+        } catch let error as URLError where error.code != .cancelled {
+            try Task.checkCancellation()
+            // A lost 202 is recovered by submitting again: the worker answers
+            // with the same job for the same transcript.
+            submitOutcome = try await client.analyze(request)
+        }
+        try ensureOwnsActiveRun(episodeID: document.episodeID, runID: runID)
+
+        let response: EpisodeAdAnalysisAPIResponse
+        switch submitOutcome {
+        case .completed(let completed):
+            response = completed
+        case .accepted(let jobID, let pollAfter):
+            try persistAcceptedJob(
+                episodeID: document.episodeID,
+                fingerprint: preparation.fingerprint,
+                jobID: jobID,
+                modelContext: modelContext
+            )
+            response = try await pollUntilCompleted(jobID: jobID, initialPollAfter: pollAfter)
+        }
+        try ensureOwnsActiveRun(episodeID: document.episodeID, runID: runID)
+
+        let coarseDocument = makeDocument(
+            transcript: document,
+            response: response,
+            fingerprint: preparation.fingerprint,
+            transcriptSegmentCount: preparation.segments.count
+        )
+        let analysisDocument = await EpisodeAdBoundaryRefiner.refined(coarseDocument, transcript: document)
+        try ensureOwnsActiveRun(episodeID: document.episodeID, runID: runID)
+        try completeAnalysis(
+            episodeID: document.episodeID,
+            fingerprint: preparation.fingerprint,
+            relativePath: preparation.relativePath,
+            document: analysisDocument,
+            response: response,
+            modelContext: modelContext
+        )
+        failures.clear(episodeID: document.episodeID)
+    }
+
+    private func persistAcceptedJob(
+        episodeID: String,
+        fingerprint: String,
+        jobID: String,
+        modelContext: ModelContext
+    ) throws {
+        guard let record = try recordSet.fetchStoredRecord(episodeID: episodeID, modelContext: modelContext),
+              record.state == .running,
+              record.transcriptFingerprint == fingerprint
+        else {
+            throw CancellationError()
+        }
+        var state = try fileStore.readRunState(episodeID: episodeID) ?? .init(transcriptFingerprint: fingerprint)
+        state.jobID = jobID
+        try fileStore.writeRunState(state, episodeID: episodeID)
+        record.jobAcceptedAt = .now
+        record.updatedAt = .now
+        try commit(episodeID: episodeID, modelContext: modelContext, resort: true)
     }
 
     private func pollUntilCompleted(

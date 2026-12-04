@@ -45,7 +45,7 @@
         },
         {
           "type": "paragraph",
-          "text": "Detect Ads transcribes the episode with the speech model on your device. Your device then sends the transcript text to Google Gemini or OpenAI with the API key you add in Settings › AI Services. Without a key of your own, it goes to Google Gemini with this build's built-in key. The audio itself never leaves your device."
+          "text": "Detect Ads transcribes the episode with the speech model on your device. Your device then sends the transcript text to Google Gemini or OpenAI with the API key you add in Settings › AI Services. Without a key of your own, it sends the transcript text to Unspliced's ad detection service, which asks Google Gemini and keeps the result for 24 hours. The audio itself never leaves your device."
         },
         {
           "type": "paragraph",
@@ -104,7 +104,7 @@
         },
         {
           "type": "paragraph",
-          "text": "You don't need a key of your own: without one, both features use this build's built-in Google Gemini key. A key on Google's free tier is too limited for these features: Google can turn free-tier requests away when its models are busy, and ad detection then times out. If you saved one, remove the Google key in Settings › AI Services and both features use the built-in key, or your OpenAI key if you saved one."
+          "text": "Ad detection doesn't need a key of your own: without one, it uses Unspliced's ad detection service. Chapters & Summary needs your own key. A key on Google's free tier is too limited for these features: Google can turn free-tier requests away when its models are busy, and ad detection then times out. If you saved one, remove the Google key in Settings › AI Services and ad detection uses the service, or your OpenAI key if you saved one."
         },
         {
           "type": "heading",
@@ -141,7 +141,7 @@
         },
         {
           "type": "paragraph",
-          "text": "Without a key of your own, ad detection and Chapters & Summary use this build's built-in Google Gemini key, when it has one. Its requests share that key's Gemini limits. Add your own key to use your own account and limits instead."
+          "text": "Without a key of your own, ad detection uses Unspliced's ad detection service, which allows a limited number of episodes a day. Add your own key to use your own account and limits instead, and to use Chapters & Summary."
         },
         {
           "type": "heading",

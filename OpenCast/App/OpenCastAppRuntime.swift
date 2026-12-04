@@ -129,6 +129,7 @@ final class OpenCastAppRuntime {
                 transcriptionModels: transcriptionModels,
                 appleSpeechAssets: appleSpeechAssets,
                 transcriptions: transcriptions,
+                adAnalyses: Self.adAnalysisStore(launchConfiguration: launchConfiguration),
                 transcriptIntelligence: Self.transcriptIntelligenceStore(launchConfiguration: launchConfiguration),
                 analysisPolicy: analysisPolicy,
                 analysisKeys: Self.analysisKeyStore(launchConfiguration: launchConfiguration),
@@ -141,8 +142,6 @@ final class OpenCastAppRuntime {
                 analysisContinuedTaskScheduler: launchConfiguration.uiTestChaptersSummarySession
                     .map(UITestAnalysisContinuedTaskScheduler.init(mode:)),
                 analysisTrialStatusDefaults: Self.analysisTrialStatusDefaults(launchConfiguration: launchConfiguration),
-                // UI tests run on fixtures and never reach a provider.
-                builtInAnalysisKey: launchConfiguration.usesInMemoryStore ? nil : BuiltInAnalysisKey.google,
                 playback: playback,
                 onboardingState: onboardingState,
                 voiceBoostDiagnostics: voiceBoostDiagnostics,
@@ -226,6 +225,14 @@ final class OpenCastAppRuntime {
             return .live()
         }
         return .fixed(launchConfiguration.uiTestAnalysisPolicy ?? .baked)
+    }
+
+    /// UI tests run on fixtures and never reach the AdAnalysisWorker.
+    private static func adAnalysisStore(launchConfiguration: OpenCastLaunchConfiguration) -> EpisodeAdAnalysisStore {
+        guard !launchConfiguration.usesInMemoryStore, let configuration = AdAnalysisBackendConfiguration.current else {
+            return EpisodeAdAnalysisStore()
+        }
+        return EpisodeAdAnalysisStore(client: URLSessionEpisodeAdAnalysisClient(configuration: configuration))
     }
 
     private static func analysisKeyStore(
