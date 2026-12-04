@@ -53,7 +53,7 @@ enum ICloudReuploadPlan {
             guard let creationDate = record.creationDate else {
                 continue
             }
-            if creationDate >= cutoff {
+            if creationDate.timeIntervalSinceReferenceDate >= cutoff.timeIntervalSinceReferenceDate {
                 newCounts[record.recordType, default: 0] += 1
             } else {
                 leftovers.append(record.id)
