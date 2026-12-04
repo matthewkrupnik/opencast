@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Unspliced | Privacy Policy</title>
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+    <main class="container">
+        <header>
+            <h1>Unspliced</h1>
+            <p class="subtitle">Privacy Policy</p>
+            <p class="updated">Effective December 4, 2026</p>
+        </header>
+
+        <section>
+            <p>Unspliced is a podcast player that finds the ads in episodes and skips them. It has no accounts, no advertising, no third-party analytics and no tracking. This policy explains what leaves your device and why.</p>
+        </section>
+
+        <section class="card">
+            <h2>On your device</h2>
+            <p>Your subscriptions, listening history, playback positions, downloads, queue, playlists and settings are stored on your device. Episode transcripts are made on your device with an on-device speech model.</p>
+        </section>
+
+        <section class="card">
+            <h2>iCloud sync</h2>
+            <p>If iCloud is on for Unspliced, your library and playback state sync through your private iCloud database. Apple stores that data under your Apple Account, and we can't read it.</p>
+        </section>
+
+        <section class="card">
+            <h2>Podcasts, artwork and search</h2>
+            <p>The app downloads feeds, audio and artwork directly from each podcast's host. When you search for podcasts, your search terms go to Apple's iTunes Search API. These services see your IP address, as any website does.</p>
+        </section>
+
+        <section class="card">
+            <h2>Ad detection</h2>
+            <p>To find the ads in an episode, the app sends the episode's transcript text, with the episode and podcast titles, to an AI service. No name, email address, contacts or location is sent.</p>
+            <ul>
+                <li><strong>Without your own key</strong>, the transcript goes to our ad detection server, which runs on Cloudflare and passes it to Google Gemini under the paid Gemini API terms, so Google doesn't use it to improve its products. The request carries a random identifier created when you install the app and an Apple App Attest check, which we use only to confirm the request comes from the genuine app and to apply daily usage limits. The server deletes each job and its transcript within 24 hours.</li>
+                <li><strong>With your own Google Gemini or OpenAI key</strong> (Settings › AI Services), the transcript goes straight from your device to that provider under your account and its privacy policy. It doesn't pass through our server. Your key stays on your device.</li>
+            </ul>
+            <p>Chapters &amp; Summary works only with your own key, in the same way.</p>
+        </section>
+
+        <section class="card">
+            <h2>New-episode notifications (optional)</h2>
+            <p>If you turn on notifications, the app sends our notification server your Apple push token, the app version, and the feed addresses of the podcasts you've turned notifications on for. The server uses them only to check those feeds and send you new-episode alerts through the Apple Push Notification service. Apple App Attest checks that requests come from the genuine app. Turn notifications off, or delete the app, and your device registration is removed.</p>
+        </section>
+
+        <section class="card">
+            <h2>What we never do</h2>
+            <p>We don't sell or share personal data, show ads, use third-party analytics or crash-reporting SDKs, or track you across other companies' apps and websites.</p>
+        </section>
+
+        <section class="card">
+            <h2>Deleting your data</h2>
+            <p>Settings › Delete Data erases everything the app stores on your device and in your iCloud database. Deleting the app also removes its on-device data.</p>
+        </section>
+
+        <section class="card">
+            <h2>Children</h2>
+            <p>Unspliced is not directed at children and doesn't knowingly collect personal information from them.</p>
+        </section>
+
+        <section class="card">
+            <h2>Open source</h2>
+            <p>Unspliced is open source, so you can check every statement here in the code at <a href="https://github.com/matthewkrupnik/unspliced">github.com/matthewkrupnik/unspliced</a>. It is built on <a href="https://github.com/connlark/opencast">opencast</a> by Connor Larkin.</p>
+        </section>
+
+        <section class="card">
+            <h2>Changes and contact</h2>
+            <p>We'll post any changes on this page and update the effective date. Questions about privacy: <a href="mailto:support@mkcs.dev">support@mkcs.dev</a>.</p>
+        </section>
+
+        <footer class="footer">
+            <a href="/support">Support</a> · &copy; 2026 Unspliced
+        </footer>
+    </main>
+</body>
+</html>

@@ -1,0 +1,13 @@
+// Unspliced's public web pages (Privacy Policy and Support), served as a
+// static-assets Worker on unspliced.mkcs.dev, like spicenook.mkcs.dev and
+// absplayer.mkcs.dev. Deploy from this folder with `npx wrangler deploy`.
+{
+  "name": "unspliced-site",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./public"
+  },
+  "routes": [
+    { "pattern": "unspliced.mkcs.dev", "custom_domain": true }
+  ]
+}
