@@ -749,7 +749,7 @@ struct EpisodeAdFreePassCoordinatorTests {
         #expect(try fixture.context.fetch(FetchDescriptor<AdFreePassQueueItemRecord>()).isEmpty)
 
         // The card names the reason; the episode can be tried again.
-        let expectedMessage = "Your free analyses are used. Add a key in Settings › AI Services."
+        let expectedMessage = "Add a key in Settings › AI Services to detect ads."
         #expect(fixture.presentation(for: first).stage == .failed(message: expectedMessage))
         #expect(fixture.presentation(for: first).primaryActionTitle == "Retry")
     }

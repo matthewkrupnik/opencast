@@ -193,7 +193,7 @@ struct EpisodePipelineStateTests {
                 EpisodePipelineStep(kind: .transcribe, status: .done),
                 EpisodePipelineStep(
                     kind: .detectAds,
-                    status: .failed(message: "Free analyses are paused for now. Add a key in Settings › AI Services.")
+                    status: .failed(message: "Add a key in Settings › AI Services to detect ads.")
                 )
             ],
             footnote: nil,
@@ -383,7 +383,7 @@ struct EpisodePipelineStateTests {
 
     @Test("The running card says when a run uses the trial service for a free-tier key, and only then")
     func freeTierFootnote() {
-        let footnote = "Your Google key is on Google's free tier. Using opencast's trial service."
+        let footnote = "Your Google key is on Google's free tier."
         let pass = { (isFreeTierTrial: Bool) in
             makeState(
                 queueStatus: .running,
@@ -408,12 +408,12 @@ struct EpisodePipelineStateTests {
             (.validationExhausted, "Ad boundaries couldn't be verified for this transcript. You can still retry."),
             (.capExceeded, "Ad detection has reached today's limit."),
             (.keyRequiredNoKey, "Add a key in Settings › AI Services to detect ads."),
-            (.keyRequiredTrialExhausted, "Your free analyses are used. Add a key in Settings › AI Services."),
+            (.keyRequiredTrialExhausted, "Add a key in Settings › AI Services to detect ads."),
             (.providerLimited, "Your provider is busy or at its limit. Try again later."),
             (.providerDailyLimit, "Your Google key has used its daily limit, which resets at midnight Pacific time."),
             (.providerFreeTier, "Your Google key is on Google's free tier, which is too limited for ad detection. Set up billing for its project in Google AI Studio."),
-            (.providerFreeTierRetry, "Your Google key is on Google's free tier, and opencast's trial service couldn't finish this episode right now. Try again later."),
-            (.providerFreeTierRunBound, "Your Google key is on Google's free tier, and this run needs more than opencast's trial service allows. Set up billing for the key's project in Google AI Studio."),
+            (.providerFreeTierRetry, "Your Google key is on Google's free tier, which is too limited for ad detection. Set up billing for its project in Google AI Studio."),
+            (.providerFreeTierRunBound, "Your Google key is on Google's free tier, which is too limited for ad detection. Set up billing for its project in Google AI Studio."),
             (.generic, "Ad detection couldn't finish.")
         ] as [(EpisodeAnalysisFailureKind, String)]
     )

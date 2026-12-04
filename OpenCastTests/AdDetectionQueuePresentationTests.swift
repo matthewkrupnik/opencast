@@ -197,7 +197,7 @@ struct AdDetectionQueuePresentationTests {
         )
         #expect(finished.keyRequiredNotice == "Add a key in Settings › AI Services to keep detecting ads")
         #expect(finished.finishedRows[1].status == .failed(
-            message: "Your free analyses are used. Add a key in Settings › AI Services."
+            message: "Add a key in Settings › AI Services to detect ads."
         ))
         #expect(finished.indicator == .finished(hasFailures: true))
 

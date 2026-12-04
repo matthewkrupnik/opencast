@@ -101,47 +101,35 @@ struct AnalysisKeyNoticeStoreTests {
         #expect(!reloaded.hasSeenAIKeyNotice)
     }
 
-    @Test("On or after the date the sheet states a count only when the status is known")
-    func sheetFromTheDate() {
+    @Test("The sheet never promises free analyses: it always asks for the listener's own key")
+    func sheetAsksForOwnKey() {
         let trial = AnalysisPolicyBundle.baked.trial
-        let tail = "the two features use an API key from Google or OpenAI that you add in Settings › AI Services, and that provider bills you for what you use."
+        let body = "Ad detection and Chapters & Summary use an API key from Google or OpenAI that you add in Settings › AI Services, and that provider bills you for what you use."
 
-        let known = AnalysisKeyNoticeStore(trialStatus: .unitsLeft(3)).sheetCopy(trial: trial, now: trial.startsAt)
-        #expect(known.title == "Ad detection and Chapters & Summary use your own key")
-        #expect(known.paragraphs == ["This install has 3 free analyses left. After those, \(tail)"])
-        #expect(AnalysisKeyNoticeStore(trialStatus: .unitsLeft(5)).sheetCopy(trial: trial, now: trial.startsAt).paragraphs
-            == ["This install has 5 free analyses left. After those, \(tail)"])
-        #expect(AnalysisKeyNoticeStore(trialStatus: .unitsLeft(1)).sheetCopy(trial: trial, now: trial.startsAt).paragraphs
-            == ["This install has 1 free analysis left. After that, \(tail)"])
-        for used: AnalysisTrialStatus in [.unitsLeft(0), .exhausted] {
-            #expect(AnalysisKeyNoticeStore(trialStatus: used).sheetCopy(trial: trial, now: trial.startsAt).paragraphs
-                == ["This install has used its free analyses. The two features now use an API key from Google or OpenAI that you add in Settings › AI Services, and that provider bills you for what you use."])
-        }
+        let before = AnalysisKeyNoticeStore().sheetCopy(trial: trial, now: trial.startsAt.addingTimeInterval(-1))
+        #expect(before.title == "Ad detection and Chapters & Summary use your own key")
+        #expect(before.paragraphs == [
+            "These features send an episode's transcript text, never its audio, to the AI provider you choose.",
+            body
+        ])
 
-        for status: AnalysisTrialStatus? in [nil, .notStarted] {
-            let unknown = AnalysisKeyNoticeStore(trialStatus: status).sheetCopy(trial: trial, now: trial.startsAt.addingTimeInterval(1))
-            #expect(unknown.title == "Ad detection and Chapters & Summary use your own key")
-            #expect(unknown.paragraphs == ["Every install keeps \(trial.lifetimeUnits) free analyses. After those, \(tail)"])
+        let statuses: [AnalysisTrialStatus?] = [nil, .notStarted, .unitsLeft(0), .unitsLeft(1), .unitsLeft(5), .exhausted]
+        for status in statuses {
+            let copy = AnalysisKeyNoticeStore(trialStatus: status).sheetCopy(trial: trial, now: trial.startsAt)
+            #expect(copy.title == "Ad detection and Chapters & Summary use your own key")
+            #expect(copy.paragraphs == [body])
         }
     }
 
-    @Test("The Settings row states a count only when the status is known")
+    @Test("The Settings row says the features use the listener's own key, whatever the status")
     func settingsRowText() {
         let trial = AnalysisPolicyBundle.baked.trial
-        let date = AIServicesCopy.trialDate(trial.startsAt)
-        let units = trial.lifetimeUnits
-        let before = trial.startsAt.addingTimeInterval(-1)
-        let after = trial.startsAt
-
-        #expect(AnalysisKeyNoticeStore().settingsRowText(trial: trial, now: before) == "Included until \(date) · then \(units) free analyses")
-        #expect(AnalysisKeyNoticeStore(trialStatus: .unitsLeft(3)).settingsRowText(trial: trial, now: before) == "Included until \(date) · then \(units) free analyses")
-        #expect(AnalysisKeyNoticeStore().settingsRowText(trial: trial, now: after) == "Every install keeps \(units) free analyses")
-        #expect(AnalysisKeyNoticeStore(trialStatus: .notStarted).settingsRowText(trial: trial, now: after) == "Every install keeps \(units) free analyses")
-        #expect(AnalysisKeyNoticeStore(trialStatus: .unitsLeft(3)).settingsRowText(trial: trial, now: after) == "3 free analyses remain")
-        #expect(AnalysisKeyNoticeStore(trialStatus: .unitsLeft(5)).settingsRowText(trial: trial, now: after) == "5 free analyses remain")
-        #expect(AnalysisKeyNoticeStore(trialStatus: .unitsLeft(1)).settingsRowText(trial: trial, now: after) == "1 free analysis remains")
-        #expect(AnalysisKeyNoticeStore(trialStatus: .unitsLeft(0)).settingsRowText(trial: trial, now: after) == "Your free analyses are used")
-        #expect(AnalysisKeyNoticeStore(trialStatus: .exhausted).settingsRowText(trial: trial, now: after) == "Your free analyses are used")
+        let statuses: [AnalysisTrialStatus?] = [nil, .notStarted, .unitsLeft(0), .unitsLeft(1), .unitsLeft(3), .exhausted]
+        for now in [trial.startsAt.addingTimeInterval(-1), trial.startsAt] {
+            for status in statuses {
+                #expect(AnalysisKeyNoticeStore(trialStatus: status).settingsRowText(trial: trial, now: now) == "Uses your own API key")
+            }
+        }
     }
 
     @Test("The app model's notice check reads reachability and the saved keys, not the bundle's notice")

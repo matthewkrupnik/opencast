@@ -61,9 +61,9 @@
 	<array>
 		<dict>
 			<key>INAlternativeAppName</key>
-			<string>Open Cast</string>
+			<string>Un Spliced</string>
 			<key>INAlternativeAppNamePronunciationHint</key>
-			<string>open cast</string>
+			<string>un spliced</string>
 		</dict>
 	</array>
 	<key>INIntentsSupported</key>

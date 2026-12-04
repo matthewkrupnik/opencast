@@ -274,7 +274,7 @@
         },
         {
           "type": "paragraph",
-          "text": "Whisper models are managed from Settings › Transcription. Delete Data removes your library, listening progress, downloads, transcripts, analyses, caches, downloaded models, and settings from this device and, from version 2026.11.1, asks every Unspliced service this app uses to forget this install (earlier versions told only the notification service). If a service can't be reached, the next Delete Data asks again. Your own AI keys stay, and the free-trial count is not reset."
+          "text": "Whisper models are managed from Settings › Transcription. Delete Data removes your library, listening progress, downloads, transcripts, analyses, caches, downloaded models, and settings from this device and, from version 2026.11.1, asks every Unspliced service this app uses to forget this install (earlier versions told only the notification service). If a service can't be reached, the next Delete Data asks again. Your own AI keys stay."
         }
       ]
     },

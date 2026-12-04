@@ -441,10 +441,10 @@ final class AIServicesSettingsUITests: XCTestCase {
         let openSettings = app.buttons["Analysis Key Required Open Settings"]
         assertHittable(openSettings, named: "key screen Open Settings", timeout: 10)
         assertExists(app.buttons["Analysis Key Required Not Now"], named: "key screen Not now")
-        assertExists(app.staticTexts["Add a key to keep going"], named: "key screen title")
+        assertExists(app.staticTexts["Add your own key"], named: "key screen title")
         assertExists(
             app.staticTexts.matching(
-                NSPredicate(format: "label BEGINSWITH %@", "Your 5 free analyses are used.")
+                NSPredicate(format: "label BEGINSWITH %@", "Add a Gemini or OpenAI key in Settings")
             ).firstMatch,
             named: "key screen body with the trial's 5 analyses"
         )

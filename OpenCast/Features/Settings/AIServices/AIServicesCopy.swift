@@ -35,45 +35,41 @@ nonisolated enum AIServicesCopy {
     static let noticeTitleFromTrialDate = "Ad detection and Chapters & Summary use your own key"
 
     static func noticeTitle(date: String) -> String {
-        "Ad detection and Chapters & Summary are included until \(date)"
+        noticeTitleFromTrialDate
     }
 
     static func noticeFirstParagraph(date: String) -> String {
-        "Nothing to set up. Both features work as they do today until \(date)."
+        "These features send an episode's transcript text, never its audio, to the AI provider you choose."
     }
 
     static func noticeSecondParagraph(units: Int) -> String {
-        "After that, every install keeps \(units.formatted()) free analyses. Beyond those, the two features use an API key from Google or OpenAI that you add in Settings › AI Services, and that provider bills you for what you use."
+        ownKeyBody
     }
 
+    static let ownKeyBody = "Ad detection and Chapters & Summary use an API key from Google or OpenAI that you add in Settings › AI Services, and that provider bills you for what you use."
+
     static func noticeBodyCountKnown(_ units: Int) -> String {
-        switch units {
-        case 0:
-            "This install has used its free analyses. The two features now use an API key from Google or OpenAI that you add in Settings › AI Services, and that provider bills you for what you use."
-        case 1:
-            "This install has 1 free analysis left. After that, the two features use an API key from Google or OpenAI that you add in Settings › AI Services, and that provider bills you for what you use."
-        default:
-            "This install has \(units.formatted()) free analyses left. After those, the two features use an API key from Google or OpenAI that you add in Settings › AI Services, and that provider bills you for what you use."
-        }
+        ownKeyBody
     }
 
     static func noticeBodyCountUnknown(units: Int) -> String {
-        "Every install keeps \(units.formatted()) free analyses. After those, the two features use an API key from Google or OpenAI that you add in Settings › AI Services, and that provider bills you for what you use."
+        ownKeyBody
     }
 
     static func noticeRowBeforeTrial(date: String, units: Int) -> String {
-        "Included until \(date) · then \(units.formatted()) free analyses"
+        noticeRowOwnKey
     }
 
     static func noticeRowCountUnknown(units: Int) -> String {
-        "Every install keeps \(units.formatted()) free analyses"
+        noticeRowOwnKey
     }
 
     static func noticeRowUnitsLeft(_ units: Int) -> String {
-        units == 1 ? "1 free analysis remains" : "\(units.formatted()) free analyses remain"
+        noticeRowOwnKey
     }
 
-    static let noticeRowExhausted = "Your free analyses are used"
+    static let noticeRowOwnKey = "Uses your own API key"
+    static let noticeRowExhausted = noticeRowOwnKey
 
     static let builtInKeyRow = "Without a key of your own, ad detection and Chapters & Summary use this app's built-in Gemini key"
 
@@ -93,7 +89,7 @@ nonisolated enum AIServicesCopy {
     static let providersFooter = "Ad detection and Chapters & Summary run on your device and call the provider you choose with your own key. Recap and Ask use Apple's Private Cloud Compute and need no key."
 
     static func providersFooterInHandoverWindow(date: String) -> String {
-        "\(providersFooter) Until \(date), when Google says a Google key is on its free tier, opencast runs ad detection on its trial service instead when that service is available."
+        providersFooter
     }
 
     static let geminiPrivacyFootnote = "Use a key from a Google project with billing set up, or an OpenAI account with credit. A key on Google's free tier is too limited for these features, and Google may use what a free-tier key sends to improve its products."
@@ -115,7 +111,7 @@ nonisolated enum AIServicesCopy {
 
     // MARK: Free tier
 
-    static let freeTierCardFootnote = "Your Google key is on Google's free tier. Using opencast's trial service."
+    static let freeTierCardFootnote = "Your Google key is on Google's free tier."
 
     /// The day Google answered, on the listener's own calendar.
     static func answerDay(_ date: Date) -> String {
@@ -123,7 +119,7 @@ nonisolated enum AIServicesCopy {
     }
 
     static func freeTierMarkInHandoverWindow(day: String, date: String) -> String {
-        "On \(day), Google answered that your Google key is on its free tier, which is too limited for ad detection. Until \(date), opencast runs ad detection on its trial service instead when that service is available. To use your key, set up billing for its project in Google AI Studio."
+        freeTierMark(day: day)
     }
 
     static func freeTierMark(day: String) -> String {
@@ -213,23 +209,11 @@ nonisolated enum AIServicesCopy {
     static let keyRequiredNotNow = "Not now"
 
     static func keyRequiredTitle(_ status: AnalysisTrialStatus) -> String {
-        switch status {
-        case .exhausted: "Add a key to keep going"
-        case .notStarted, .unitsLeft: "Add your own key"
-        }
+        "Add your own key"
     }
 
     static func keyRequiredBody(_ status: AnalysisTrialStatus, trialDate: String, lifetimeUnits: Int) -> String {
-        switch status {
-        case .exhausted:
-            "Your \(lifetimeUnits.formatted()) free analyses are used. Add a Gemini or OpenAI key in Settings to run ad detection and Chapters & Summary on your own account."
-        case .unitsLeft(1):
-            "You have 1 free analysis left. Add a Gemini or OpenAI key in Settings to run ad detection and Chapters & Summary on your own account."
-        case .unitsLeft(let units):
-            "You have \(units.formatted()) free analyses left. Add a Gemini or OpenAI key in Settings to run ad detection and Chapters & Summary on your own account."
-        case .notStarted:
-            "Until \(trialDate), ad detection and Chapters & Summary work without a key. After that, every install keeps \(lifetimeUnits.formatted()) free analyses, then asks for a key."
-        }
+        "Add a Gemini or OpenAI key in Settings to run ad detection and Chapters & Summary on your own account."
     }
 
     // MARK: Accessibility

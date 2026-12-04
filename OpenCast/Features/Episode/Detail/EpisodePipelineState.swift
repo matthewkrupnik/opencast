@@ -50,21 +50,21 @@ struct EpisodePipelineState: Equatable {
         case .providerFreeTier:
             "Your Google key is on Google's free tier, which is too limited for ad detection. Set up billing for its project in Google AI Studio."
         case .providerFreeTierRetry:
-            "Your Google key is on Google's free tier, and opencast's trial service couldn't finish this episode right now. Try again later."
+            "Your Google key is on Google's free tier, which is too limited for ad detection. Set up billing for its project in Google AI Studio."
         case .providerFreeTierRunBound:
-            "Your Google key is on Google's free tier, and this run needs more than opencast's trial service allows. Set up billing for the key's project in Google AI Studio."
+            "Your Google key is on Google's free tier, which is too limited for ad detection. Set up billing for its project in Google AI Studio."
         case .providerUnavailable:
             "Couldn't reach your provider. Try again."
         case .keyRequiredNoKey:
             "Add a key in Settings › AI Services to detect ads."
         case .keyRequiredTrialExhausted:
-            "Your free analyses are used. Add a key in Settings › AI Services."
+            "Add a key in Settings › AI Services to detect ads."
         case .keyRequiredTrialPaused:
-            "Free analyses are paused for now. Add a key in Settings › AI Services."
+            "Add a key in Settings › AI Services to detect ads."
         case .keyRequiredTrialRunBound:
-            "This episode is too long for a free analysis. Add a key in Settings › AI Services."
+            "Add a key in Settings › AI Services to detect ads."
         case .keyRequiredProxyUnavailable:
-            "Couldn't reach the free analysis service. Add a key in Settings › AI Services, or try again later."
+            "Add a key in Settings › AI Services to detect ads."
         case .keyRequiredKeychainUnreadable:
             "Your saved key couldn't be read. Unlock your device and try again."
         case .generic, .insufficientSeconds, nil:

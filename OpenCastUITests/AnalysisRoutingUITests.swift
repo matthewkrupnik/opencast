@@ -31,10 +31,10 @@ final class AnalysisRoutingUITests: XCTestCase {
         let notNow = app.buttons["Analysis Key Required Not Now"]
         assertHittable(notNow, named: "key screen Not now", timeout: 30)
         assertExists(app.buttons["Analysis Key Required Open Settings"], named: "key screen Open Settings")
-        assertExists(app.staticTexts["Add a key to keep going"], named: "key screen title")
+        assertExists(app.staticTexts["Add your own key"], named: "key screen title")
         assertExists(
             app.staticTexts.matching(
-                NSPredicate(format: "label BEGINSWITH %@", "Your 5 free analyses are used.")
+                NSPredicate(format: "label BEGINSWITH %@", "Add a Gemini or OpenAI key in Settings")
             ).firstMatch,
             named: "key screen body"
         )
@@ -47,7 +47,7 @@ final class AnalysisRoutingUITests: XCTestCase {
         let outcome = queueRow(Self.transcriptEpisodeID, in: app)
         assertExists(outcome, named: "key-required outcome row")
         XCTAssertTrue(
-            outcome.label.contains("Your free analyses are used. Add a key in Settings › AI Services."),
+            outcome.label.contains("Add a key in Settings › AI Services to detect ads."),
             "The outcome row should name the reason, read \(outcome.label)"
         )
         attachSmokeScreenshot(named: "analysis_route_queue_key_required")
