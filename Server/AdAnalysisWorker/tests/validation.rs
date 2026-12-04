@@ -357,13 +357,13 @@ fn structural_constants_match_the_step4_contract() {
 }
 
 #[test]
-fn spend_caps_match_the_15_dollar_day_table() {
-    assert_eq!(GLOBAL_DAILY_REQUEST_CAP, 300);
-    assert_eq!(GLOBAL_DAILY_ESTIMATED_INPUT_TOKEN_CAP, 8_000_000);
+fn spend_caps_match_the_production_table() {
+    assert_eq!(GLOBAL_DAILY_REQUEST_CAP, 1_000);
+    assert_eq!(GLOBAL_DAILY_ESTIMATED_INPUT_TOKEN_CAP, 27_000_000);
     assert_eq!(BEARER_DAILY_REQUEST_CAP, 40);
     assert_eq!(BEARER_DAILY_ESTIMATED_INPUT_TOKEN_CAP, 2_000_000);
-    assert_eq!(APP_ATTEST_KEY_DAILY_REQUEST_CAP, 12);
-    assert_eq!(APP_ATTEST_KEY_DAILY_ESTIMATED_INPUT_TOKEN_CAP, 1_500_000);
+    assert_eq!(APP_ATTEST_KEY_DAILY_REQUEST_CAP, 100);
+    assert_eq!(APP_ATTEST_KEY_DAILY_ESTIMATED_INPUT_TOKEN_CAP, 12_500_000);
 }
 
 #[test]

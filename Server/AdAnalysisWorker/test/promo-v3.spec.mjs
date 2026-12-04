@@ -533,7 +533,7 @@ it("denies a repair before another provider hit when global input capacity is ex
     state.storage.sql.exec("SELECT * FROM daily_usage WHERE id = 1").toArray());
   try {
   const occupied = await global.fetch("https://usage-limiter.opencast.internal/admit", {
-    method: "POST", body: JSON.stringify({profile: "global", estimated_input_tokens: 8000000 - charged - 5000})
+    method: "POST", body: JSON.stringify({profile: "global", estimated_input_tokens: 27000000 - charged - 5000})
   });
   expect(occupied.status).toBe(200);
   responses.push(reply([{...span, start_segment_id: 10}]));

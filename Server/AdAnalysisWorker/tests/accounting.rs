@@ -1,6 +1,6 @@
 use opencast_ad_analysis_worker::{
     accounting::{self, Operation, Record, Request},
-    types::GeminiUsage,
+    types::{GeminiUsage, GLOBAL_DAILY_ESTIMATED_INPUT_TOKEN_CAP, GLOBAL_DAILY_REQUEST_CAP},
     usage::UsageLimitProfile,
     validation::DailyUsage,
 };
@@ -112,7 +112,7 @@ fn global_denial_does_not_admit_or_debit_the_caller() {
             &req,
             caller.clone(),
             DailyUsage {
-                request_count: 300,
+                request_count: GLOBAL_DAILY_REQUEST_CAP,
                 estimated_input_tokens: 0
             },
             86_400
@@ -132,7 +132,7 @@ fn global_denial_does_not_admit_or_debit_the_caller() {
             record.charged(),
             DailyUsage {
                 request_count: 1,
-                estimated_input_tokens: 8_000_000
+                estimated_input_tokens: GLOBAL_DAILY_ESTIMATED_INPUT_TOKEN_CAP
             },
             86_400
         ),
