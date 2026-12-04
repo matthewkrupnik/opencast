@@ -23,7 +23,9 @@ struct NowPlayingMediaSessionTests {
             return
         }
         #expect(duration == 180)
-        #expect(adapter.commands.count == 8)
+        // Paused with a known duration: every command, pause included so
+        // Siri's pause after its own interruption succeeds.
+        #expect(adapter.commands.count == 9)
         adapter.clear()
         #expect(adapter.content == nil)
         #expect(adapter.playbackSnapshot == nil)
