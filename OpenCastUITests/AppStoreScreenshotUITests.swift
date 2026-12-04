@@ -54,6 +54,9 @@ final class AppStoreScreenshotUITests: XCTestCase {
     private static let forceOnboardingArgument = "--opencast-force-onboarding"
     private static let queueOverrideEnvironmentKey = "OPENCAST_UI_TEST_AD_FREE_PASS_QUEUE_OVERRIDE"
     private static let queueOverrideProgressEnvironmentKey = "OPENCAST_UI_TEST_AD_FREE_PASS_QUEUE_OVERRIDE_PROGRESS"
+    private static let smartPlaylistSeedEnvironmentKey = "OPENCAST_SEED_APP_STORE_SMART_PLAYLIST"
+    private static let smartPlaylistID = "app-store-smart-playlist-morning-mix"
+    private static let smartPlaylistName = "Morning Mix"
     private static let familyEnvironmentKey = "OPENCAST_SCREENSHOT_FAMILY"
     private static let cueDirectoryEnvironmentKey = "OPENCAST_SCREENSHOT_CUE_DIR"
     private static let cueBoundEnvironmentKey = "OPENCAST_SCREENSHOT_CUE_BOUND_SECONDS"
@@ -102,7 +105,11 @@ final class AppStoreScreenshotUITests: XCTestCase {
         "library": [.iphone: "app_store_08_library", .duoOuter: "app_store_05_duoOuter_library"],
         "welcome": [.iphone: "app_store_09_welcome"],
         "up_next": [.iphone: "app_store_10_up_next", .duoInner: "app_store_10_duoInner_up_next"],
-        "library_grid": [.ipad: "app_store_02_library_grid", .duoInner: "app_store_07_duoInner_library_grid"]
+        "library_grid": [.ipad: "app_store_02_library_grid", .duoInner: "app_store_07_duoInner_library_grid"],
+        "audio": [.iphone: "app_store_11_audio", .ipad: "app_store_11_audio"],
+        "smart_playlist": [.iphone: "app_store_12_smart_playlist", .ipad: "app_store_12_smart_playlist"],
+        "queue": [.iphone: "app_store_13_queue"],
+        "app_icon": [.iphone: "app_store_14_app_icon"]
     ]
 
     /// Resolved at the start of `testAppStoreScreenshotSet`; every other test
@@ -167,7 +174,11 @@ final class AppStoreScreenshotUITests: XCTestCase {
                 assertExists(sponsorTranscriptRow(in: app), named: "Bottomless Mug sponsor transcript row", timeout: 10)
                 capture("transcript")
 
-                tapBackButton(in: app, firstBarOnly: true)
+                // The Transcript bar's own Back: on iPad the first bar is the
+                // Library sidebar's.
+                let transcriptBack = app.navigationBars["Transcript"].buttons.element(boundBy: 0)
+                assertHittable(transcriptBack, named: "Transcript back button")
+                transcriptBack.tap()
                 assertExists(app.buttons["Play Episode"], named: "episode detail after transcript", timeout: 10)
             }
 
@@ -190,7 +201,8 @@ final class AppStoreScreenshotUITests: XCTestCase {
                 openPrimaryPodcastDetail(in: app)
                 openEpisodeDetailFromContextMenu(episodeID: Self.pipelineEpisodeID, in: app)
                 let pipelineCard = element(withIdentifier: "Episode Pipeline Card", in: app)
-                scrollUntilHittable(pipelineCard, in: app)
+                // Near the top, so the mini player doesn't cover its last step.
+                scrollToRevealNearTop(pipelineCard, in: app)
                 assertExists(app.staticTexts["Making this episode ad-free"], named: "pipeline card title")
                 assertExists(app.staticTexts["30:22 of 49:00"], named: "pipeline transcribe progress")
                 capture("pipeline")
@@ -235,6 +247,59 @@ final class AppStoreScreenshotUITests: XCTestCase {
             )
             capture("welcome")
             app.launchArguments.removeAll { $0 == Self.forceOnboardingArgument }
+        }
+
+        if wants("audio") {
+            launch(app)
+            startPrimaryEpisodePlayback(in: app)
+            let audioButton = app.buttons["Audio"].firstMatch
+            assertHittable(audioButton, named: "Now Playing Audio control")
+            audioButton.tap()
+            turnOn(app.switches["audio-smart-speed-toggle"], named: "Smart Speed toggle")
+            turnOn(app.switches["audio-voice-boost-toggle"], named: "Voice Boost toggle")
+            capture("audio")
+        }
+
+        if wants("smart_playlist") {
+            app.launchEnvironment[Self.smartPlaylistSeedEnvironmentKey] = "1"
+            launch(app)
+            openLibrary(in: app)
+            let playlistRow = app.descendants(matching: .any)
+                .matching(identifier: "playlist-row-\(Self.smartPlaylistID)")
+                .firstMatch
+            scrollUntilHittable(playlistRow, in: app)
+            playlistRow.tap()
+            assertScreen(Self.smartPlaylistName, named: "Morning Mix smart playlist", in: app, timeout: 10)
+            capture("smart_playlist")
+            app.launchEnvironment.removeValue(forKey: Self.smartPlaylistSeedEnvironmentKey)
+        }
+
+        if wants("queue") {
+            // One running and two pending items, as in the queue bakeoff.
+            app.launchEnvironment[Self.queueOverrideEnvironmentKey] =
+                "transcribing:\(Self.pipelineEpisodeID)|app-store-kitchen-table-episode-2|app-store-half-time-episode-2"
+            app.launchEnvironment[Self.queueOverrideProgressEnvironmentKey] = "1822/2940"
+            launch(app)
+            openLibrary(in: app)
+            let indicator = app.buttons["Ad Detection Queue"].firstMatch
+            assertHittable(indicator, named: "Library ad detection indicator")
+            indicator.tap()
+            assertExists(app.navigationBars["Downloads"], named: "Downloads with the Ad Detection queue")
+            assertExists(app.staticTexts["The Quiet Season on the Sun"], named: "running queue row")
+            capture("queue")
+            app.launchEnvironment.removeValue(forKey: Self.queueOverrideEnvironmentKey)
+            app.launchEnvironment.removeValue(forKey: Self.queueOverrideProgressEnvironmentKey)
+        }
+
+        if wants("app_icon") {
+            launch(app)
+            openSettingsScreen("Look & Feel", in: app)
+            let appIconRow = app.buttons["Settings Row App Icon"].firstMatch
+            assertHittable(appIconRow, named: "App Icon row in Look & Feel")
+            appIconRow.tap()
+            assertScreen("App Icon", named: "App Icon screen", in: app)
+            assertExists(app.staticTexts["Obsidian"], named: "last alternate icon row", timeout: 5)
+            capture("app_icon")
         }
 
         if wants("notification") {
@@ -383,6 +448,23 @@ final class AppStoreScreenshotUITests: XCTestCase {
     }
 
     // MARK: - Captures
+
+    /// Switches a Form toggle on, tapping its switch end so the row's label
+    /// does not swallow the tap.
+    @MainActor
+    private func turnOn(_ toggle: XCUIElement, named name: String) {
+        assertExists(toggle, named: name, timeout: 5)
+        let onValues = ["1", "On", "true"]
+        if onValues.contains(toggle.value as? String ?? "") {
+            return
+        }
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        let isOn = NSPredicate { object, _ in
+            onValues.contains((object as? XCUIElement)?.value as? String ?? "")
+        }
+        let expectation = XCTNSPredicateExpectation(predicate: isOn, object: toggle)
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 3), .completed, "\(name) should turn on")
+    }
 
     /// Whether the run's set carries `slug`.
     @MainActor

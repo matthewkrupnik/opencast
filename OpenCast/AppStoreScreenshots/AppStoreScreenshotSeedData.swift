@@ -102,7 +102,52 @@ enum AppStoreScreenshotSeedData {
             createdAt: refreshedAt
         )
 
+        // The app no longer creates an All playlist, and the shots browse
+        // episodes from it, as the UI test seed does.
+        context.insert(PlaylistRecord(
+            playlistID: "app-store-playlist-all",
+            name: "All Episodes",
+            kind: .smart,
+            ruleJSON: PlaylistRule(sortOrder: .newestFirst).encodedJSON(),
+            createdAt: refreshedAt,
+            updatedAt: refreshedAt
+        ))
+
+        // Only the smart playlist shot asks for it, so the other frames'
+        // Library stays as it was.
+        if ProcessInfo.processInfo.environment[smartPlaylistEnvironmentKey] == "1" {
+            seedSmartPlaylist(in: context, createdAt: refreshedAt)
+        }
+
         try context.save()
+    }
+
+    static let smartPlaylistEnvironmentKey = "OPENCAST_SEED_APP_STORE_SMART_PLAYLIST"
+    static let smartPlaylistID = "app-store-smart-playlist-morning-mix"
+    static let smartPlaylistName = "Morning Mix"
+
+    private static func seedSmartPlaylist(in context: ModelContext, createdAt: Date) {
+        let rule = PlaylistRule(
+            podcastIDs: [
+                AppStoreScreenshotSeedCatalog.primaryFeedURL,
+                "https://screenshots.opencast.example/greenhouse-hours.xml",
+                "https://screenshots.opencast.example/kitchen-table.xml",
+                "https://screenshots.opencast.example/paper-lanterns.xml"
+            ],
+            sortOrder: .newestFirst,
+            limit: 25
+        )
+        context.insert(
+            PlaylistRecord(
+                playlistID: smartPlaylistID,
+                name: smartPlaylistName,
+                kind: .smart,
+                ruleJSON: rule.encodedJSON(),
+                tintKey: PlaylistTint.orange.rawValue,
+                createdAt: createdAt,
+                updatedAt: createdAt
+            )
+        )
     }
 
     private static func seedCompletedDownload(
