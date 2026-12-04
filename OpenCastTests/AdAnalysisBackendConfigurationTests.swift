@@ -33,6 +33,24 @@ struct AdAnalysisBackendConfigurationTests {
         #expect(configuration.authentication == .bearer(clientToken: "token"))
     }
 
+    @Test("The Debug build setting token selects the bearer lane; the environment wins")
+    func buildSettingTokenSelectsBearer() throws {
+        let fromSetting = try #require(AdAnalysisBackendConfiguration.debug(
+            environment: [:], setting: "ad-analysis.example.com", tokenSetting: "from-xcconfig"
+        ))
+        #expect(fromSetting.authentication == .bearer(clientToken: "from-xcconfig"))
+        let fromEnvironment = try #require(AdAnalysisBackendConfiguration.debug(
+            environment: ["OPENCAST_AD_ANALYSIS_CLIENT_TOKEN": "from-scheme"],
+            setting: "ad-analysis.example.com",
+            tokenSetting: "from-xcconfig"
+        ))
+        #expect(fromEnvironment.authentication == .bearer(clientToken: "from-scheme"))
+        let blank = try #require(AdAnalysisBackendConfiguration.debug(
+            environment: [:], setting: "ad-analysis.example.com", tokenSetting: ""
+        ))
+        #expect(blank.authentication == .appAttest(keychainService: AdAnalysisAppAttestKeychainServices.development))
+    }
+
     @Test("A job handle matches only its own transcript fingerprint")
     func jobHandleMatchesFingerprint() {
         #expect(EpisodeAdAnalysisJobHandle.matches("a3.20261020b.abcdef0123", fingerprint: "abcdef0123"))

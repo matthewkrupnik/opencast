@@ -87,6 +87,8 @@
 	</dict>
 	<key>NSSiriUsageDescription</key>
 	<string>Siri lets you play your podcasts by voice — hands-free in the car.</string>
+	<key>OpenCastAdAnalysisClientToken</key>
+	<string>$(AD_ANALYSIS_CLIENT_TOKEN)</string>
 	<key>OpenCastAdAnalysisWorker</key>
 	<string>$(AD_ANALYSIS_WORKER)</string>
 	<key>OpenCastNotificationsWorker</key>

@@ -16,6 +16,9 @@ nonisolated enum AdAnalysisBackendAuthentication: Sendable, Equatable {
 /// worker, and runs without a key show the key screen.
 nonisolated struct AdAnalysisBackendConfiguration: Sendable, Equatable {
     static let infoPlistKey = "OpenCastAdAnalysisWorker"
+    /// Debug builds only: `AD_ANALYSIS_CLIENT_TOKEN[config=Debug]` in
+    /// `Config/Secrets.xcconfig`. Release builds expand it to nothing.
+    static let clientTokenInfoPlistKey = "OpenCastAdAnalysisClientToken"
 
     let workerBaseURL: URL
     let authentication: AdAnalysisBackendAuthentication
@@ -24,7 +27,11 @@ nonisolated struct AdAnalysisBackendConfiguration: Sendable, Equatable {
     nonisolated static let current: Self? = {
         let setting = Bundle.main.object(forInfoDictionaryKey: infoPlistKey) as? String
         #if DEBUG
-        return debug(environment: ProcessInfo.processInfo.environment, setting: setting)
+        return debug(
+            environment: ProcessInfo.processInfo.environment,
+            setting: setting,
+            tokenSetting: Bundle.main.object(forInfoDictionaryKey: clientTokenInfoPlistKey) as? String
+        )
         #else
         guard let workerBaseURL = NotificationBackendConfiguration.workerURL(from: setting) else { return nil }
         #if INTERNAL_NOTIFICATIONS_DIAGNOSTICS
@@ -37,16 +44,17 @@ nonisolated struct AdAnalysisBackendConfiguration: Sendable, Equatable {
     }()
 
     #if DEBUG
-    /// `OPENCAST_AD_ANALYSIS_BASE_URL` overrides the build setting, and
-    /// `OPENCAST_AD_ANALYSIS_CLIENT_TOKEN` selects the bearer lane.
-    static func debug(environment: [String: String], setting: String?) -> Self? {
+    /// `OPENCAST_AD_ANALYSIS_BASE_URL` overrides the build setting. A client
+    /// token, from `OPENCAST_AD_ANALYSIS_CLIENT_TOKEN` or else the build
+    /// setting, selects the bearer lane.
+    static func debug(environment: [String: String], setting: String?, tokenSetting: String? = nil) -> Self? {
         guard let workerBaseURL = NotificationBackendConfiguration.workerURL(
             from: environment["OPENCAST_AD_ANALYSIS_BASE_URL"] ?? setting
         ) else {
             return nil
         }
-        if let clientToken = environment["OPENCAST_AD_ANALYSIS_CLIENT_TOKEN"]?
-            .trimmingCharacters(in: .whitespacesAndNewlines), !clientToken.isEmpty {
+        if let clientToken = (environment["OPENCAST_AD_ANALYSIS_CLIENT_TOKEN"] ?? tokenSetting)?
+            .trimmingCharacters(in: .whitespacesAndNewlines), !clientToken.isEmpty, !clientToken.hasPrefix("$(") {
             return Self(workerBaseURL: workerBaseURL, authentication: .bearer(clientToken: clientToken))
         }
         return Self(
