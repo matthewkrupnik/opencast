@@ -6,12 +6,12 @@ import Testing
 struct AppIconStoreTests {
     @Test("Load reads the stored alternate icon name")
     func loadReadsStoredName() {
-        let application = AlternateIconApplyingSpy(alternateIconName: "AppIconSunset")
+        let application = AlternateIconApplyingSpy(alternateIconName: "AppIconTeal")
         let store = AppIconStore(application: application)
 
         store.load()
 
-        #expect(store.selection == .sunset)
+        #expect(store.selection == .teal)
         #expect(store.isSupported)
         #expect(store.lastErrorMessage == nil)
     }
@@ -39,7 +39,7 @@ struct AppIconStoreTests {
         let store = AppIconStore(application: application)
         store.load()
 
-        await store.select(.fern)
+        await store.select(.sage)
 
         #expect(store.selection == .primary)
         #expect(store.lastErrorMessage?.hasPrefix("Unable to change the app icon") == true)

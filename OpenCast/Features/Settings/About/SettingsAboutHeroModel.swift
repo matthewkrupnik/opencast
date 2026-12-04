@@ -6,7 +6,7 @@ import RealityKit
 /// same stage without reading the file again.
 @Observable
 final class SettingsAboutHeroModel {
-    nonisolated static let resourceName = "OpencastGlassIcon"
+    nonisolated static let resourceName = "UnsplicedGlassIcon"
 
     private static let logger = Logger(subsystem: "mk.lan.opencast", category: "AboutGlassHero")
     private static let entranceYaw: Float = -20 * .pi / 180

@@ -18,7 +18,7 @@ struct SettingsAboutHeroSection: View {
                     .frame(maxWidth: .infinity)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("Unspliced glass icon")
-                    .accessibilityValue(isShowingModel && model.showsBack ? "Engraved back: with thanks to gonzalo flirt, Derek Passen and Shreyas Patil" : "Icon front")
+                    .accessibilityValue(isShowingModel && model.showsBack ? "Engraved back: Unspliced, based on opencast by Connor Larkin" : "Icon front")
                     .accessibilityAddTraits(.isImage)
                     // Dragging is the only visible way to turn the icon.
                     .accessibilityActions {

@@ -2,14 +2,12 @@ import SwiftUI
 
 enum AppIconOption: String, CaseIterable, Identifiable, Sendable {
     case ember = "AppIcon"
-    case ocean = "AppIconOcean"
-    case sunset = "AppIconSunset"
-    case honey = "AppIconHoney"
-    case rose = "AppIconRose"
+    case cream = "AppIconCream"
+    case teal = "AppIconTeal"
+    case cobalt = "AppIconCobalt"
+    case sage = "AppIconSage"
     case violet = "AppIconViolet"
-    case lagoon = "AppIconLagoon"
-    case fern = "AppIconFern"
-    case abyss = "AppIconAbyss"
+    case obsidian = "AppIconObsidian"
 
     static let primary: AppIconOption = .ember
 
@@ -28,47 +26,39 @@ enum AppIconOption: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .ocean:
-            "Ocean"
         case .ember:
             "Ember"
-        case .sunset:
-            "Sunset"
-        case .honey:
-            "Honey"
-        case .rose:
-            "Rose"
+        case .cream:
+            "Cream"
+        case .teal:
+            "Teal"
+        case .cobalt:
+            "Cobalt"
+        case .sage:
+            "Sage"
         case .violet:
             "Violet"
-        case .lagoon:
-            "Lagoon"
-        case .fern:
-            "Fern"
-        case .abyss:
-            "Abyss"
+        case .obsidian:
+            "Obsidian"
         }
     }
 
     var previewImage: ImageResource {
         switch self {
-        case .ocean:
-            .appIconPreviewOcean
         case .ember:
             .appIconPreviewEmber
-        case .sunset:
-            .appIconPreviewSunset
-        case .honey:
-            .appIconPreviewHoney
-        case .rose:
-            .appIconPreviewRose
+        case .cream:
+            .appIconPreviewCream
+        case .teal:
+            .appIconPreviewTeal
+        case .cobalt:
+            .appIconPreviewCobalt
+        case .sage:
+            .appIconPreviewSage
         case .violet:
             .appIconPreviewViolet
-        case .lagoon:
-            .appIconPreviewLagoon
-        case .fern:
-            .appIconPreviewFern
-        case .abyss:
-            .appIconPreviewAbyss
+        case .obsidian:
+            .appIconPreviewObsidian
         }
     }
 }
