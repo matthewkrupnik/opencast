@@ -1,8 +1,8 @@
 import SwiftData
 import SwiftUI
 
-/// The playlist detail toolbar menu: Download All, then Playlist Settings, rename and delete. The rule decides the order and
-/// membership, so there is no reordering here. Deleting pops back to the collection.
+/// The playlist detail toolbar menu: Download All, then Playlist Settings, rename and delete. Rows are reordered with the
+/// detail view's Edit button, not here. Deleting pops back to the collection.
 struct PlaylistActionsMenu: View {
     @Environment(OpenCastAppModel.self) private var appModel
     @Environment(\.dismiss) private var dismiss

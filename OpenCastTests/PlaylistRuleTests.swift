@@ -206,6 +206,38 @@ struct PlaylistRuleTests {
         )
     }
 
+    @Test("A manual order round-trips, encodes as a sorted key, and a rule without one encodes as before")
+    func manualOrderEncoding() throws {
+        let rule = PlaylistRule(status: .all, limit: 10, manualOrder: ["e2", "e1"])
+
+        #expect(try #require(PlaylistRule.decode(rule.encodedJSON())) == rule)
+        #expect(
+            rule.encodedJSON()
+                == #"{"downloadedOnly":false,"limit":10,"manualOrder":["e2","e1"],"sortOrder":"oldestFirst","#
+                + #""status":"all","version":1}"#
+        )
+        #expect(!PlaylistRule.default.encodedJSON().contains("manualOrder"))
+    }
+
+    @Test("Normalizing deduplicates a manual order in its order and turns an empty one into none")
+    func normalizingManualOrder() {
+        #expect(PlaylistRule(manualOrder: ["e2", "e1", "e2"]).normalized().manualOrder == ["e2", "e1"])
+        #expect(PlaylistRule(manualOrder: []).normalized().manualOrder == nil)
+        #expect(PlaylistRule.decode(#"{"manualOrder":[],"version":1}"#)?.manualOrder == nil)
+    }
+
+    @Test("Re-keying a manual-order episode swaps it in place, keeps the earlier place of a listed successor, and is nil when unlisted")
+    func replacingManualOrderEpisodeID() {
+        let rule = PlaylistRule(status: .played, manualOrder: ["e1", "old", "e3"])
+
+        let replaced = rule.replacingManualOrderEpisodeID("old", with: "new")
+        #expect(replaced?.manualOrder == ["e1", "new", "e3"])
+        #expect(replaced?.status == .played)
+        #expect(rule.replacingManualOrderEpisodeID("old", with: "e1")?.manualOrder == ["e1", "e3"])
+        #expect(rule.replacingManualOrderEpisodeID("missing", with: "new") == nil)
+        #expect(PlaylistRule().replacingManualOrderEpisodeID("old", with: "new") == nil)
+    }
+
     // MARK: - Titles
 
     @Test("The Episodes chip names the status and adds Downloaded for Downloaded Only")

@@ -308,6 +308,87 @@ struct SmartPlaylistEvaluatorTests {
 
     // MARK: - Inputs
 
+    // MARK: - Manual order
+
+    @Test("A saved order keeps its order, skips IDs that no longer match, and applies the limit after ordering")
+    func manualOrderKeepsSavedOrder() async throws {
+        let fixture = try await makeFixture(shows: [Self.alpha, Self.bravo])
+        let saved = ["a-new", "b-old", "gone", "a-mid", "b-new", "a-old", "b-edge", "a-noduration", "a-undated"]
+
+        #expect(
+            evaluate(PlaylistRule(status: .all, manualOrder: saved), in: fixture)
+                == ["a-new", "b-old", "a-mid", "b-new", "a-old", "b-edge", "a-noduration", "a-undated"]
+        )
+        #expect(
+            evaluate(PlaylistRule(status: .unplayed, manualOrder: saved), in: fixture)
+                == ["a-new", "a-mid", "b-new", "b-edge", "a-noduration", "a-undated"]
+        )
+        #expect(
+            evaluate(PlaylistRule(status: .unplayed, limit: 2, manualOrder: saved), in: fixture)
+                == ["a-new", "a-mid"]
+        )
+    }
+
+    @Test("An unsaved episode goes beside its show's closest-dated saved episode, on the side the sort puts it")
+    func manualOrderPlacesBesideClosestSibling() async throws {
+        let fixture = try await makeFixture(shows: [Self.alpha, Self.bravo])
+        let saved = ["b-new", "a-old", "b-old"]
+
+        // b-edge is closest to b-new and older, so it goes before it; alpha's
+        // dated newcomers all sit nearest a-old and are newer, so they follow
+        // it in rule order. The undated one sorts last, so it goes last.
+        #expect(
+            evaluate(PlaylistRule(status: .all, manualOrder: saved), in: fixture)
+                == ["b-edge", "b-new", "a-old", "a-mid", "a-noduration", "a-new", "b-old", "a-undated"]
+        )
+        #expect(
+            evaluate(PlaylistRule(status: .all, sortOrder: .newestFirst, manualOrder: saved), in: fixture)
+                == ["b-new", "a-new", "a-noduration", "b-edge", "a-mid", "a-old", "b-old", "a-undated"]
+        )
+    }
+
+    @Test("An unsaved episode of a show with no saved episodes goes where the rule's order puts it")
+    func manualOrderPlacesUnsavedShowByRule() async throws {
+        let fixture = try await makeFixture(shows: [Self.alpha, Self.bravo])
+        let bravoFirst = PlaylistRule(
+            podcastIDs: [Self.bravo.feedURL, Self.alpha.feedURL],
+            status: .all,
+            manualOrder: ["a-new", "a-old"]
+        )
+
+        // Bravo plays first, so its episodes precede every saved alpha one.
+        #expect(
+            evaluate(bravoFirst, in: fixture)
+                == ["b-old", "b-edge", "b-new", "a-mid", "a-noduration", "a-new", "a-old", "a-undated"]
+        )
+    }
+
+    @Test("A saved order whose episodes all left reproduces the rule's order")
+    func manualOrderWithNothingSavedMatchesRule() async throws {
+        let fixture = try await makeFixture(shows: [Self.alpha, Self.bravo])
+
+        #expect(evaluate(PlaylistRule(status: .all, manualOrder: ["gone"]), in: fixture) == Self.oldestFirstIDs)
+        #expect(
+            evaluate(PlaylistRule(status: .all, sortOrder: .newestFirst, manualOrder: ["gone"]), in: fixture)
+                == Self.newestFirstIDs
+        )
+    }
+
+    @Test("Matching IDs are the saved IDs the rule still matches, ignoring its limit")
+    func matchingEpisodeIDsIgnoresLimit() async throws {
+        let fixture = try await makeFixture(shows: [Self.alpha, Self.bravo])
+
+        let matching = SmartPlaylistEvaluator.matchingEpisodeIDs(
+            ["a-new", "a-old", "b-old", "b-new", "gone"],
+            rule: PlaylistRule(status: .unplayed, limit: 1),
+            library: fixture.library,
+            downloadRecords: [],
+            now: Self.now
+        )
+
+        #expect(matching == ["a-new", "b-new"])
+    }
+
     @Test("Download records and the reference date are read once, and only by rules that need them")
     func lazyInputs() async throws {
         let fixture = try await makeFixture(shows: [Self.alpha, Self.bravo])

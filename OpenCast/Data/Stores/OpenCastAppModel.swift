@@ -1333,7 +1333,67 @@ final class OpenCastAppModel {
             lastPlaylistError = upNextQueue.consumeLastErrorMessage()
             return false
         }
+        // After the start, so the save never delays the audio.
+        pruneManualOrder(of: playlistID, modelContext: modelContext)
         return true
+    }
+
+    /// Whether the playlist's rows can be dragged: a readable rule listing
+    /// at least two and at most `ManualPlaylistOrder.capacity` episodes.
+    func canReorderPlaylist(_ summary: PlaylistSummary) -> Bool {
+        guard summary.rule != nil, !summary.hasUnreadableRule else {
+            return false
+        }
+        return (2...ManualPlaylistOrder.capacity).contains(smartPlaylistEvaluation(for: summary).count)
+    }
+
+    /// Saves the listed episodes, with the dragged rows moved, as the
+    /// playlist's manual order. Saving what is listed drops saved IDs that no
+    /// longer match.
+    @discardableResult
+    func movePlaylistEpisodes(
+        in summary: PlaylistSummary,
+        fromOffsets source: IndexSet,
+        toOffset destination: Int,
+        modelContext: ModelContext
+    ) -> Bool {
+        guard canReorderPlaylist(summary), var rule = summary.rule else {
+            return false
+        }
+        var episodeIDs = smartPlaylistEvaluation(for: summary).episodes.map(\.episodeID)
+        episodeIDs.move(fromOffsets: source, toOffset: destination)
+        rule.manualOrder = episodeIDs
+        return performPlaylistMutation {
+            playlists.setRule(rule, for: summary.playlistID, modelContext: modelContext)
+        }
+    }
+
+    /// Drops saved manual-order IDs whose episodes the rule no longer
+    /// matches, such as finished episodes under an Unplayed rule; an emptied
+    /// order saves as none. Housekeeping: it waits for the rule's inputs to
+    /// load, so a startup library cannot look empty, leaves `updatedAt` alone,
+    /// and reports no error, since the next call retries.
+    func pruneManualOrder(of playlistID: String, modelContext: ModelContext) {
+        guard let summary = playlist(playlistID),
+              var rule = summary.rule,
+              let manualOrder = rule.manualOrder,
+              playlistEvaluationInputsLoaded(for: summary)
+        else {
+            return
+        }
+        let matchingIDs = SmartPlaylistEvaluator.matchingEpisodeIDs(
+            manualOrder,
+            rule: rule,
+            library: library,
+            downloadRecords: downloads.records,
+            now: library.newEpisodeReferenceDate
+        )
+        guard matchingIDs.count < manualOrder.count else {
+            return
+        }
+        rule.manualOrder = manualOrder.filter(matchingIDs.contains)
+        playlists.setRule(rule, for: playlistID, isEdit: false, modelContext: modelContext)
+        _ = playlists.consumeLastErrorMessage()
     }
 
     /// What plays after the current episode: the rest of the playlist it was

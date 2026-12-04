@@ -4,6 +4,8 @@ import Foundation
 /// Clauses combine with AND and are evaluated over the subscribed library.
 /// Listed shows play show by show, in the listed order, with `sortOrder`
 /// ordering each show's episodes; All Shows sorts across every show.
+/// A `manualOrder`, saved by dragging rows, overrides that order; the rule's
+/// order then only places episodes the saved order does not list.
 /// Every optional defaults to nil and an absent key decodes to that nil, so
 /// only `.default` carries a limit.
 nonisolated struct PlaylistRule: Codable, Hashable, Sendable {
@@ -33,6 +35,10 @@ nonisolated struct PlaylistRule: Codable, Hashable, Sendable {
     var sortOrder: PodcastEpisodeSortOrder = .oldestFirst
     /// Nil means No Limit.
     var limit: Int?
+    /// Episode IDs in the order the listener dragged them; nil means the
+    /// rule's order, and is never stored as an empty list. An older build
+    /// ignores the key and plays in `sortOrder`.
+    var manualOrder: [String]?
 
     private enum CodingKeys: String, CodingKey {
         case version
@@ -44,6 +50,7 @@ nonisolated struct PlaylistRule: Codable, Hashable, Sendable {
         case maximumAgeDays
         case sortOrder
         case limit
+        case manualOrder
     }
 }
 
@@ -71,7 +78,8 @@ nonisolated extension PlaylistRule {
             maximumMinutes: try container.decodeIfPresent(Int.self, forKey: .maximumMinutes),
             maximumAgeDays: try container.decodeIfPresent(Int.self, forKey: .maximumAgeDays),
             sortOrder: try container.decodeIfPresent(PodcastEpisodeSortOrder.self, forKey: .sortOrder) ?? .oldestFirst,
-            limit: try container.decodeIfPresent(Int.self, forKey: .limit)
+            limit: try container.decodeIfPresent(Int.self, forKey: .limit),
+            manualOrder: try container.decodeIfPresent([String].self, forKey: .manualOrder)
         )
     }
 
@@ -96,15 +104,21 @@ nonisolated extension PlaylistRule {
         }
     }
 
-    /// The canonical form: show IDs deduplicated in their listed order,
-    /// out-of-range numbers dropped, a sort outside `sortOptions` reset to
-    /// Oldest First, and the Downloaded filter moved to its own clause.
+    /// The canonical form: show and manual-order IDs deduplicated in their
+    /// listed order, out-of-range numbers dropped, a sort outside
+    /// `sortOptions` reset to Oldest First, and the Downloaded filter moved to
+    /// its own clause.
     func normalized() -> PlaylistRule {
         var rule = self
         if let podcastIDs {
             var seenIDs = Set<String>()
             let uniqueIDs = podcastIDs.filter { seenIDs.insert($0).inserted }
             rule.podcastIDs = uniqueIDs.isEmpty ? nil : uniqueIDs
+        }
+        if let manualOrder {
+            var seenIDs = Set<String>()
+            let uniqueIDs = manualOrder.filter { seenIDs.insert($0).inserted }
+            rule.manualOrder = uniqueIDs.isEmpty ? nil : uniqueIDs
         }
         if !Self.sortOptions.contains(sortOrder) {
             rule.sortOrder = .oldestFirst
@@ -140,6 +154,19 @@ nonisolated extension PlaylistRule {
         }
         var rule = self
         rule.podcastIDs = podcastIDs.map { isMoved($0) ? newPodcastID : $0 }
+        return rule.normalized()
+    }
+
+    /// The normalized rule with `oldEpisodeID` replaced by `newEpisodeID` in
+    /// its manual order, for an episode whose identity moved; nil when the
+    /// order does not list it. When the successor is already listed, the
+    /// earlier of the two places is kept.
+    func replacingManualOrderEpisodeID(_ oldEpisodeID: String, with newEpisodeID: String) -> PlaylistRule? {
+        guard let manualOrder, manualOrder.contains(oldEpisodeID) else {
+            return nil
+        }
+        var rule = self
+        rule.manualOrder = manualOrder.map { $0 == oldEpisodeID ? newEpisodeID : $0 }
         return rule.normalized()
     }
 

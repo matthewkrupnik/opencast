@@ -14,43 +14,10 @@ enum SmartPlaylistEvaluator {
         now: @autoclosure () -> Date
     ) -> [EpisodeListItemSnapshot] {
         let rule = rule.normalized()
-        let minimumDuration = rule.minimumMinutes.map { TimeInterval($0) * 60 }
-        let maximumDuration = rule.maximumMinutes.map { TimeInterval($0) * 60 }
-        let checksLength = minimumDuration != nil || maximumDuration != nil
-        let earliestPublishedAt: Date? = if let maximumAgeDays = rule.maximumAgeDays {
-            now().addingTimeInterval(-TimeInterval(maximumAgeDays) * 86_400)
-        } else {
-            nil
-        }
         let downloadedEpisodeIDs: Set<String>? = rule.downloadedOnly
             ? downloadRecords().completedEpisodeIDs
             : nil
-
-        // Cheapest clauses first; the status clause reads progress lazily.
-        func matches(_ episode: EpisodeListItemSnapshot) -> Bool {
-            if checksLength {
-                guard let duration = sanitizedDuration(episode.duration) else {
-                    return false
-                }
-                if let minimumDuration, duration < minimumDuration {
-                    return false
-                }
-                if let maximumDuration, duration >= maximumDuration {
-                    return false
-                }
-            }
-            if let earliestPublishedAt {
-                guard let publishedAt = episode.publishedAt,
-                      publishedAt.timeIntervalSinceReferenceDate >= earliestPublishedAt.timeIntervalSinceReferenceDate
-                else {
-                    return false
-                }
-            }
-            if let downloadedEpisodeIDs, !downloadedEpisodeIDs.contains(episode.episodeID) {
-                return false
-            }
-            return rule.status.includes(progress: library.progressSummary(for: episode), isDownloaded: false)
-        }
+        let matches = matcher(rule: rule, library: library, downloadedEpisodeIDs: downloadedEpisodeIDs, now: now())
 
         // Listed shows play show by show in the listed order; All Shows has
         // no order of its own and sorts across every show. The sort order
@@ -74,10 +41,18 @@ enum SmartPlaylistEvaluator {
         // library. The library itself is already in Newest First order with
         // the same episode ID tie-break, so with at most one show to group
         // that order needs no sort and stops at the limit.
-        let showIDs = rule.podcastIDs.map { Set($0) }
         let source = downloadedEpisodeIDs.map { episodeIDs in
             episodeIDs.compactMap { library.episode(with: $0) }
         } ?? library.episodes
+
+        // A saved order can place any match first, so it orders every match
+        // before the limit applies.
+        if let manualOrder = rule.manualOrder {
+            let ordered = ManualPlaylistOrder.apply(manualOrder, to: source.filter(matches), precedes: precedes)
+            return rule.limit.map { Array(ordered.prefix($0)) } ?? ordered
+        }
+
+        let showIDs = rule.podcastIDs.map { Set($0) }
         let isInSourceOrder = downloadedEpisodeIDs == nil
             && sortOrder == .newestFirst
             && (rule.podcastIDs?.count ?? 0) <= 1
@@ -120,6 +95,74 @@ enum SmartPlaylistEvaluator {
             episodes.sort(by: precedes)
         }
         return episodes
+    }
+
+    /// The IDs in `episodeIDs` whose episodes the rule still matches,
+    /// ignoring its limit: an ID whose episode left the library, or the
+    /// rule's shows, is not among them.
+    static func matchingEpisodeIDs(
+        _ episodeIDs: [String],
+        rule: PlaylistRule,
+        library: LibraryStore,
+        downloadRecords: @autoclosure () -> [EpisodeDownloadRecord],
+        now: @autoclosure () -> Date
+    ) -> Set<String> {
+        let rule = rule.normalized()
+        let downloadedEpisodeIDs: Set<String>? = rule.downloadedOnly
+            ? downloadRecords().completedEpisodeIDs
+            : nil
+        let matches = matcher(rule: rule, library: library, downloadedEpisodeIDs: downloadedEpisodeIDs, now: now())
+        return Set(episodeIDs.filter { episodeID in
+            library.episode(with: episodeID).map(matches) ?? false
+        })
+    }
+
+    /// The rule's clauses for one episode, its shows first. The reference
+    /// date is read only by an age clause.
+    private static func matcher(
+        rule: PlaylistRule,
+        library: LibraryStore,
+        downloadedEpisodeIDs: Set<String>?,
+        now: @autoclosure () -> Date
+    ) -> (EpisodeListItemSnapshot) -> Bool {
+        let showIDs = rule.podcastIDs.map { Set($0) }
+        let minimumDuration = rule.minimumMinutes.map { TimeInterval($0) * 60 }
+        let maximumDuration = rule.maximumMinutes.map { TimeInterval($0) * 60 }
+        let checksLength = minimumDuration != nil || maximumDuration != nil
+        let earliestPublishedAt: Date? = if let maximumAgeDays = rule.maximumAgeDays {
+            now().addingTimeInterval(-TimeInterval(maximumAgeDays) * 86_400)
+        } else {
+            nil
+        }
+
+        // Cheapest clauses first; the status clause reads progress lazily.
+        return { episode in
+            if let showIDs, !showIDs.contains(episode.podcastID) {
+                return false
+            }
+            if checksLength {
+                guard let duration = sanitizedDuration(episode.duration) else {
+                    return false
+                }
+                if let minimumDuration, duration < minimumDuration {
+                    return false
+                }
+                if let maximumDuration, duration >= maximumDuration {
+                    return false
+                }
+            }
+            if let earliestPublishedAt {
+                guard let publishedAt = episode.publishedAt,
+                      publishedAt.timeIntervalSinceReferenceDate >= earliestPublishedAt.timeIntervalSinceReferenceDate
+                else {
+                    return false
+                }
+            }
+            if let downloadedEpisodeIDs, !downloadedEpisodeIDs.contains(episode.episodeID) {
+                return false
+            }
+            return rule.status.includes(progress: library.progressSummary(for: episode), isDownloaded: false)
+        }
     }
 
     private static func insertionIndex(

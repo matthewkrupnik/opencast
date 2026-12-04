@@ -90,9 +90,13 @@ private struct PlaylistRuleSections: View {
 
             Section {
                 Picker("Sort By", selection: sortOrderBinding) {
+                    if rule.manualOrder != nil {
+                        Text("Custom")
+                            .tag(PodcastEpisodeSortOrder?.none)
+                    }
                     ForEach(PlaylistRule.sortOptions, id: \.self) { sortOrder in
                         Text(sortOrder.title)
-                            .tag(sortOrder)
+                            .tag(PodcastEpisodeSortOrder?.some(sortOrder))
                     }
                 }
                 .accessibilityIdentifier("Smart Rule Sort")
@@ -122,12 +126,18 @@ private struct PlaylistRuleSections: View {
         }
     }
 
-    private var sortOrderBinding: Binding<PodcastEpisodeSortOrder> {
+    /// Nil, shown as Custom, while rows keep a dragged order; picking a sort
+    /// discards that order.
+    private var sortOrderBinding: Binding<PodcastEpisodeSortOrder?> {
         Binding {
-            rule.sortOrder
+            rule.manualOrder == nil ? rule.sortOrder : nil
         } set: { sortOrder in
+            guard let sortOrder else {
+                return
+            }
             var updated = rule
             updated.sortOrder = sortOrder
+            updated.manualOrder = nil
             commit(updated)
         }
     }

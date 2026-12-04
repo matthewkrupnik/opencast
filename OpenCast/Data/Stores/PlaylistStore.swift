@@ -187,11 +187,14 @@ final class PlaylistStore {
     }
 
     /// A rule this build cannot read is never overwritten, so an older app cannot clobber a newer
-    /// version's rule.
+    /// version's rule. Housekeeping that is not the listener's edit, such as dropping finished
+    /// episodes from a manual order, passes `isEdit: false` to leave `updatedAt` and the
+    /// Recently Updated order alone.
     @discardableResult
     func setRule(
         _ rule: PlaylistRule,
         for playlistID: String,
+        isEdit: Bool = true,
         modelContext: ModelContext
     ) -> Bool {
         let failure = "Unable to update the playlist rules"
@@ -217,6 +220,7 @@ final class PlaylistStore {
         return updatePlaylist(
             playlistID,
             failure: failure,
+            isEdit: isEdit,
             modelContext: modelContext
         ) { summary in
             summary.rule = normalizedRule
@@ -279,6 +283,7 @@ final class PlaylistStore {
     private func updatePlaylist(
         _ playlistID: String,
         failure: String,
+        isEdit: Bool = true,
         modelContext: ModelContext,
         change: (inout PlaylistSummary) -> Void
     ) -> Bool {
@@ -302,7 +307,9 @@ final class PlaylistStore {
                 return false
             }
 
-            updatedSummary.updatedAt = now()
+            if isEdit {
+                updatedSummary.updatedAt = now()
+            }
             for record in records {
                 record.name = updatedSummary.name
                 record.ruleJSON = updatedSummary.ruleJSON
@@ -583,9 +590,10 @@ final class PlaylistStore {
 }
 
 extension PlaylistStore: EpisodeIdentitySidecarMigrating {
-    /// Memory only: `EpisodeIdentityMigrationApplier` owns the rows and the save, and the staged
-    /// state publishes only once that save commits. A successor already in a playlist drops the
-    /// departed item, matching the applier.
+    /// `EpisodeIdentityMigrationApplier` owns the rows and the save, and the staged state
+    /// publishes only once that save commits. A successor already in a playlist drops the
+    /// departed item, matching the applier. Manual orders are re-keyed in the rule, leaving
+    /// `updatedAt` alone.
     func migrateEpisodeSidecars(
         from oldEpisodeID: String,
         to newEpisodeID: String,
@@ -616,6 +624,30 @@ extension PlaylistStore: EpisodeIdentitySidecarMigrating {
                 staged.playlists[index] = Self.summary(staged.playlists[index], items: migratedItems)
             }
             staged.didChange = true
+        }
+        // A migration re-keys many episodes one by one, so the rows are read
+        // only when a loaded playlist's manual order lists this one.
+        var didRekeyManualOrder = false
+        for index in staged.playlists.indices {
+            guard let migratedRule = staged.playlists[index].rule?
+                .replacingManualOrderEpisodeID(oldEpisodeID, with: newEpisodeID)
+            else {
+                continue
+            }
+            staged.playlists[index].rule = migratedRule
+            staged.playlists[index].ruleJSON = migratedRule.encodedJSON()
+            staged.didChange = true
+            didRekeyManualOrder = true
+        }
+        if didRekeyManualOrder {
+            for record in try modelContext.fetch(FetchDescriptor<PlaylistRecord>()) where record.kind == .smart {
+                guard let migratedRule = PlaylistRule.decode(record.ruleJSON)?
+                    .replacingManualOrderEpisodeID(oldEpisodeID, with: newEpisodeID)
+                else {
+                    continue
+                }
+                record.ruleJSON = migratedRule.encodedJSON()
+            }
         }
         stagedIdentityMigration = staged
     }

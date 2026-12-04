@@ -5793,6 +5793,67 @@ final class OpenCastUITests: XCTestCase {
         attachSmokeScreenshot(named: "playlists_smart_created_collection")
     }
 
+    /// A playlist listing several episodes offers Edit, which shows reorder
+    /// handles without changing the order or the Sort setting; Done leaves
+    /// edit mode. Dragging itself is covered by unit tests.
+    @MainActor
+    func testSeededSmartPlaylistEditButtonTogglesReorderMode() throws {
+        let app = makeSeededApp(seedsPlaylists: true, seedsPlaylistQueueItems: true)
+        app.launch()
+
+        // Oldest first, as the default rule lists them.
+        let listedEpisodeIDs = Array((["ui-test-episode-1"] + Self.seededQueuedEpisodeIDs).reversed())
+        openLibraryPlaylists(in: app)
+        openSeededSmartPlaylist(in: app)
+        assertSmartPlaylistRows(listedEpisodeIDs, in: app)
+
+        let navigationBar = app.navigationBars["Seeded Unplayed"]
+        let edit = navigationBar.buttons["Edit"]
+        assertHittable(edit, named: "Seeded Unplayed Edit button")
+        edit.tap()
+
+        let done = navigationBar.buttons["Done"]
+        assertHittable(done, named: "Seeded Unplayed Done button")
+        let reorderHandles = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Reorder"))
+        XCTAssertTrue(
+            waitUntil { reorderHandles.count == listedEpisodeIDs.count },
+            "Edit should show a reorder handle on each row, found \(reorderHandles.count)"
+        )
+        assertSmartPlaylistRows(listedEpisodeIDs, in: app)
+        attachSmokeScreenshot(named: "playlists_smart_detail_editing")
+
+        done.tap()
+        assertHittable(edit, named: "Seeded Unplayed Edit button after Done")
+        XCTAssertTrue(
+            waitUntil { reorderHandles.count == 0 },
+            "Done should hide the reorder handles, found \(reorderHandles.count)"
+        )
+
+        // Entering and leaving edit mode saves no order, so Sort stays put.
+        openPlaylistSettings(in: app)
+        assertSmartRuleSettings([(clause: "Sort", value: "Oldest First")], in: app)
+        closePlaylistSettings(in: app)
+    }
+
+    /// A playlist listing one episode has nothing to reorder, so it offers no
+    /// Edit button.
+    @MainActor
+    func testSeededSmartPlaylistWithOneEpisodeHasNoEditButton() throws {
+        let app = makeSeededApp(seedsPlaylists: true)
+        app.launch()
+
+        openLibraryPlaylists(in: app)
+        openSeededSmartPlaylist(in: app)
+        // Without the queue items the library holds one unplayed episode.
+        assertExists(smartPlaylistRow("ui-test-episode-1", in: app), named: "Deterministic UI Episode row")
+        assertDoesNotExist(
+            app.navigationBars["Seeded Unplayed"].buttons["Edit"],
+            named: "Seeded Unplayed Edit button",
+            timeout: 3
+        )
+        attachSmokeScreenshot(named: "playlists_smart_detail_single_no_edit")
+    }
+
     /// The Shows chip opens a sheet over a 30-show library. A show picked far
     /// down the list stays where it was, checked, so the next pick is one tap
     /// away: an iOS 27 menu rebuilt itself on every pick and jumped back to
