@@ -43,7 +43,7 @@ final class LargeFeedDeviceUITests: XCTestCase {
     func testHerdCompleteHistoryNotesPlaybackAndResume() throws {
         let app = XCUIApplication()
         app.launch()
-        if app.staticTexts["Welcome to opencast!"].existsOrWait(timeout: 8) {
+        if app.staticTexts["Welcome to Unspliced!"].existsOrWait(timeout: 8) {
             for title in ["Continue", "Skip", "Continue", "Skip", "Done"] {
                 let button = app.buttons[title].firstMatch
                 XCTAssertTrue(button.existsOrWait(timeout: 10))

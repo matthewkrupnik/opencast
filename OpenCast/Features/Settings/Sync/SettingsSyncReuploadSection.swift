@@ -35,7 +35,7 @@ struct SettingsSyncReuploadSection: View {
         ) {
             Button("Replace iCloud Data", role: .destructive, action: start)
         } message: {
-            Text("iCloud will hold exactly this device's subscriptions, listening progress, and playlists. Anything in iCloud that isn't on this device is removed, and your other devices lose it too. Keep opencast open until the upload finishes.")
+            Text("iCloud will hold exactly this device's subscriptions, listening progress, and playlists. Anything in iCloud that isn't on this device is removed, and your other devices lose it too. Keep Unspliced open until the upload finishes.")
         }
     }
 

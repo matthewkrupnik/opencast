@@ -44,7 +44,7 @@ struct SettingsSyncSection: View {
         case .noAccount:
             "Sign in to iCloud to sync subscriptions, listening progress, and playlists."
         case .restricted, .couldNotDetermine, .temporarilyUnavailable:
-            accountStatus.detail ?? "opencast still works locally on this device."
+            accountStatus.detail ?? "Unspliced still works locally on this device."
         }
     }
 

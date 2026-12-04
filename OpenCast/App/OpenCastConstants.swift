@@ -14,7 +14,7 @@ enum OpenCastConstants {
         return ""
     }
 
-    static let sourceCodeURL = URL(string: "https://github.com/connlark/opencast")!
+    static let sourceCodeURL = URL(string: "https://github.com/matthewkrupnik/unspliced")!
     static let applePodcastsOPMLShortcutURL = URL(
         string: "https://www.icloud.com/shortcuts/f1cc341b82494ad09166fd9133d16cf3"
     )!

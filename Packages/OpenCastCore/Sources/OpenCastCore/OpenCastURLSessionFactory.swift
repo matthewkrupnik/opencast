@@ -11,7 +11,7 @@ public enum OpenCastURLSessionFactory {
     }
 
     static func generalUserAgent(version: String) -> String {
-        "OpenCast/\(version)"
+        "Unspliced/\(version)"
     }
 
     public static let memoryCacheCapacity = 32 * 1_024 * 1_024

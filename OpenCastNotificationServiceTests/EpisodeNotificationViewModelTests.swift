@@ -167,12 +167,12 @@ struct EpisodeNotificationViewModelTests {
 
         let viewModel = EpisodeNotificationViewModel(content: content)
 
-        #expect(viewModel.podcastTitle == "OpenCast")
+        #expect(viewModel.podcastTitle == "Unspliced")
         #expect(viewModel.episodeTitle == "New episode")
         #expect(viewModel.durationText == nil)
         #expect(viewModel.summaryText == nil)
-        #expect(viewModel.podcastInitials == "OC")
-        #expect(viewModel.accessibilityLabel == "OpenCast, New episode")
+        #expect(viewModel.podcastInitials == "U")
+        #expect(viewModel.accessibilityLabel == "Unspliced, New episode")
     }
 
     @Test("Local notification attachment loads as artwork")

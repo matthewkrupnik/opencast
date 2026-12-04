@@ -10,7 +10,7 @@ struct OnboardingWelcomePage: View {
                     .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("Welcome to opencast!")
+                    Text("Welcome to Unspliced!")
                         .font(.largeTitle)
                         .bold()
 
@@ -36,7 +36,7 @@ struct OnboardingWelcomePage: View {
                     OnboardingPitchRow(
                         systemImage: "hand.raised",
                         title: "No ads of our own",
-                        message: "No sponsored shows or promoted episodes inside opencast."
+                        message: "No sponsored shows or promoted episodes inside Unspliced."
                     )
                 }
             }

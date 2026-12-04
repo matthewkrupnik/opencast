@@ -46,13 +46,13 @@ struct SettingsDeleteDataView: View {
                 }
 
                 Button(
-                    "Nuke opencast Data",
+                    "Nuke Unspliced Data",
                     systemImage: "trash",
                     role: .destructive,
                     action: confirmDataNuke
                 )
                 .confirmationDialog(
-                    "Nuke all opencast data?",
+                    "Nuke all Unspliced data?",
                     isPresented: $isConfirmingDataNuke,
                     titleVisibility: .visible
                 ) {

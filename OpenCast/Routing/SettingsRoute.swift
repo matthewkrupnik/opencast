@@ -17,6 +17,8 @@ enum SettingsRoute: Hashable {
     case help
     case helpTopic(id: String)
     case about
+    case acknowledgements
+    case acknowledgement(id: String)
     case diagnostics
     case refreshLogs
     case deleteData

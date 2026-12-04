@@ -7,7 +7,7 @@ nonisolated enum EpisodeDiagnosticsReportText {
         podcastTitle: String?,
         sections: [(id: EpisodeDiagnosticsSectionID, state: EpisodeDiagnosticsSectionState)]
     ) -> String {
-        var lines = ["OpenCast Episode Diagnostics"]
+        var lines = ["Unspliced Episode Diagnostics"]
         if let episodeTitle {
             let podcastSuffix = podcastTitle.map { " — \($0)" } ?? ""
             lines.append("Episode: \(episodeTitle)\(podcastSuffix)")

@@ -78,7 +78,7 @@ struct OnboardingView: View {
                     Button("Add This American Life", action: subscribeToFallbackAndComplete)
                     Button("Keep Choosing", role: .cancel) {}
                 } message: {
-                    Text("opencast will add This American Life so you can get acquainted with podcasts before choosing more shows.")
+                    Text("Unspliced will add This American Life so you can get acquainted with podcasts before choosing more shows.")
                 }
             }
             .background(.background)

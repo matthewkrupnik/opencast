@@ -108,7 +108,7 @@ struct EpisodeTranscriptGenerationBackgroundSessionTests {
         session.notePhase(.interrupted)
 
         #expect(handle.completions == [false])
-        #expect(handle.titleUpdates.last?.subtitle == "Paused — open OpenCast to resume")
+        #expect(handle.titleUpdates.last?.subtitle == "Paused — open Unspliced to resume")
         #expect(!session.isArmed)
     }
 

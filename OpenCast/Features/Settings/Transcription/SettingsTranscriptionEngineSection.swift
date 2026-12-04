@@ -20,7 +20,7 @@ struct SettingsTranscriptionEngineSection: View {
                         Button("Use Apple Transcription", action: enableAppleSpeech)
                         Button("Cancel", role: .cancel, action: cancelAppleSpeechSelection)
                     } message: {
-                        Text("Apple transcription runs on-device and only while opencast is open in the foreground. If the app is closed, backgrounded, or the screen locks mid-transcript, the run starts over.")
+                        Text("Apple transcription runs on-device and only while Unspliced is open in the foreground. If the app is closed, backgrounded, or the screen locks mid-transcript, the run starts over.")
                     }
             } else {
                 LabeledContent {

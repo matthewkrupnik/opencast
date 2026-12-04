@@ -176,7 +176,7 @@
         },
         {
           "type": "paragraph",
-          "text": "opencast ships with Whisper **Fast**, a small English model built into the app, so transcripts work without a download. Whisper **Accurate** (large-v3, about 630 MB) is an optional download from Hugging Face at a pinned version, checked file by file before it is installed; it is stored on this device and can be deleted from Settings › Transcription. Transcripts made without Apple transcription use Fast."
+          "text": "Unspliced ships with Whisper **Fast**, a small English model built into the app, so transcripts work without a download. Whisper **Accurate** (large-v3, about 630 MB) is an optional download from Hugging Face at a pinned version, checked file by file before it is installed; it is stored on this device and can be deleted from Settings › Transcription. Transcripts made without Apple transcription use Fast."
         },
         {
           "type": "heading",
@@ -184,7 +184,7 @@
         },
         {
           "type": "paragraph",
-          "text": "On supported devices, **Use Apple Transcription** in Settings › Transcription makes **Generate Transcript** use Apple's on-device speech engine. It runs only while opencast is open in the foreground and starts over if the app is closed, backgrounded, or the screen locks mid-transcript. **Improve Transcript** works the same way. With the switch off, Generate Transcript uses Whisper, keeps running in the background, and can resume where it stopped. When a language or device isn't supported, Whisper is used automatically."
+          "text": "On supported devices, **Use Apple Transcription** in Settings › Transcription makes **Generate Transcript** use Apple's on-device speech engine. It runs only while Unspliced is open in the foreground and starts over if the app is closed, backgrounded, or the screen locks mid-transcript. **Improve Transcript** works the same way. With the switch off, Generate Transcript uses Whisper, keeps running in the background, and can resume where it stopped. When a language or device isn't supported, Whisper is used automatically."
         }
       ]
     },
@@ -208,12 +208,12 @@
           "type": "callout",
           "symbol": "lock.shield",
           "title": "Where the passages go",
-          "text": "Passages from this episode's transcript are sent to Apple's Private Cloud Compute to answer. Apple does not store them. Your audio is never sent. Results stay on this device. No opencast server is involved."
+          "text": "Passages from this episode's transcript are sent to Apple's Private Cloud Compute to answer. Apple does not store them. Your audio is never sent. Results stay on this device. No Unspliced server is involved."
         },
         {
           "type": "bullets",
           "items": [
-            "Apple's model may decline a passage. opencast shows a short notice, does not retry, and an Ask conversation keeps going.",
+            "Apple's model may decline a passage. Unspliced shows a short notice, does not retry, and an Ask conversation keeps going.",
             "Recaps are cached on this device so a repeat tap answers at once; Ask conversations are not saved. **Delete Data** clears the cache and the one-time notice.",
             "Nothing runs until you tap Recap or Ask. Turning off Apple Intelligence in iOS Settings stops both.",
             "Neither feature needs an API key."
@@ -233,7 +233,7 @@
       "blocks": [
         {
           "type": "paragraph",
-          "text": "With iCloud on, your subscriptions, listening progress, and playlists sync between your devices through your own iCloud account. opencast has no server in the middle and never sees them."
+          "text": "With iCloud on, your subscriptions, listening progress, and playlists sync between your devices through your own iCloud account. Unspliced has no server in the middle and never sees them."
         },
         {
           "type": "bullets",
@@ -258,7 +258,7 @@
       "blocks": [
         {
           "type": "paragraph",
-          "text": "opencast keeps two automatic caches: feed data (up to 128 MB) and artwork (up to 256 MB). When a cache goes over budget, the least recently used files are removed. Clear Automatic Caches empties both; nothing you chose to keep is affected."
+          "text": "Unspliced keeps two automatic caches: feed data (up to 128 MB) and artwork (up to 256 MB). When a cache goes over budget, the least recently used files are removed. Clear Automatic Caches empties both; nothing you chose to keep is affected."
         },
         {
           "type": "paragraph",
@@ -266,7 +266,7 @@
         },
         {
           "type": "paragraph",
-          "text": "A show set to Download New Episodes downloads its newest episode right away, then each new episode when the show refreshes while opencast is open, up to its limit at a time (three with No Limit). With Wi-Fi Only for Automatic Downloads on, these wait for Wi-Fi: on cellular or in Low Data Mode nothing is lost, they start on the next Wi-Fi refresh. Episodes you download yourself use any connection."
+          "text": "A show set to Download New Episodes downloads its newest episode right away, then each new episode when the show refreshes while Unspliced is open, up to its limit at a time (three with No Limit). With Wi-Fi Only for Automatic Downloads on, these wait for Wi-Fi: on cellular or in Low Data Mode nothing is lost, they start on the next Wi-Fi refresh. Episodes you download yourself use any connection."
         },
         {
           "type": "paragraph",
@@ -274,7 +274,7 @@
         },
         {
           "type": "paragraph",
-          "text": "Whisper models are managed from Settings › Transcription. Delete Data removes your library, listening progress, downloads, transcripts, analyses, caches, downloaded models, and settings from this device and, from version 2026.11.1, asks every opencast service this app uses to forget this install (earlier versions told only the notification service). If a service can't be reached, the next Delete Data asks again. Your own AI keys stay, and the free-trial count is not reset."
+          "text": "Whisper models are managed from Settings › Transcription. Delete Data removes your library, listening progress, downloads, transcripts, analyses, caches, downloaded models, and settings from this device and, from version 2026.11.1, asks every Unspliced service this app uses to forget this install (earlier versions told only the notification service). If a service can't be reached, the next Delete Data asks again. Your own AI keys stay, and the free-trial count is not reset."
         }
       ]
     },
@@ -282,13 +282,13 @@
       "id": "notifications",
       "title": "Notifications",
       "symbol": "bell",
-      "summary": "New-episode alerts from opencast's own service.",
+      "summary": "New-episode alerts from Unspliced's own service.",
       "updatedAt": "2026-10-12T00:00:00Z",
       "related": [],
       "blocks": [
         {
           "type": "paragraph",
-          "text": "New Episode Notifications are sent by opencast's own notification service, not by a third party. It checks the feeds you follow and sends a push when a new episode appears."
+          "text": "New Episode Notifications are sent by Unspliced's own notification service, not by a third party. It checks the feeds you follow and sends a push when a new episode appears."
         },
         {
           "type": "paragraph",
@@ -297,7 +297,7 @@
         {
           "type": "bullets",
           "items": [
-            "If iOS permission was denied, use Open Settings to allow notifications for opencast.",
+            "If iOS permission was denied, use Open Settings to allow notifications for Unspliced.",
             "Delivery depends on how often the publisher updates its feed and on the service's polling schedule."
           ]
         }
@@ -307,20 +307,20 @@
       "id": "siri",
       "title": "Siri",
       "symbol": "mic",
-      "summary": "Say “in opencast” so Siri picks the right app.",
+      "summary": "Say “in Unspliced” so Siri picks the right app.",
       "updatedAt": "2026-09-12T00:00:00Z",
       "related": [],
       "blocks": [
         {
           "type": "paragraph",
-          "text": "opencast shares your shows with Siri so you can ask for them by name. Include “in opencast” so Siri knows which podcast app to use."
+          "text": "Unspliced shares your shows with Siri so you can ask for them by name. Include “in Unspliced” so Siri knows which podcast app to use."
         },
         {
           "type": "bullets",
           "items": [
-            "“Play Security Now in opencast”",
-            "“Resume my podcast in opencast”",
-            "“Play at double speed in opencast”"
+            "“Play Security Now in Unspliced”",
+            "“Resume my podcast in Unspliced”",
+            "“Play at double speed in Unspliced”"
           ]
         }
       ]
@@ -342,7 +342,7 @@
           "type": "callout",
           "symbol": "lock.shield",
           "title": "What the link contains",
-          "text": "The link is the podcast's own audio address. Nothing about you or your library is in it, and opencast doesn't store anything on a server."
+          "text": "The link is the podcast's own audio address. Nothing about you or your library is in it, and Unspliced doesn't store anything on a server."
         }
       ]
     }

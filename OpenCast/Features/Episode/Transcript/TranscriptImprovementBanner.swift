@@ -26,7 +26,7 @@ struct TranscriptImprovementBanner: View {
                 )
             case .interrupted:
                 terminalContent(
-                    message: "Improving stopped because OpenCast went to the background. Your original transcript is unchanged."
+                    message: "Improving stopped because Unspliced went to the background. Your original transcript is unchanged."
                 )
             case .failed(let message):
                 terminalContent(message: message)
@@ -48,7 +48,7 @@ struct TranscriptImprovementBanner: View {
                     .buttonStyle(.borderless)
             }
             ProgressView(value: fraction)
-            Text("Keep OpenCast open — improving runs only in the foreground and restarts from the beginning if interrupted.")
+            Text("Keep Unspliced open — improving runs only in the foreground and restarts from the beginning if interrupted.")
                 .font(.footnote)
                 .foregroundStyle(.tertiary)
         }

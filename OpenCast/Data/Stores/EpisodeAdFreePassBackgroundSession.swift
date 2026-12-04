@@ -15,7 +15,7 @@ final class EpisodeAdFreePassBackgroundSession {
 
     private static let logger = Logger(subsystem: "mk.lan.opencast", category: "AdFreePassBackground")
     private static let title = "Skip Promos & Ads"
-    private static let consentSubtitle = "Needs your OK to download the speech model - open OpenCast."
+    private static let consentSubtitle = "Needs your OK to download the speech model - open Unspliced."
     private static let creepInterval: Duration = .seconds(2)
     /// `Progress` units per point of the 0...1000 scale, fine enough that a narrow slice still
     /// moves on every creep tick.

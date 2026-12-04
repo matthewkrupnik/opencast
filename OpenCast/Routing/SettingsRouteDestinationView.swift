@@ -37,6 +37,10 @@ struct SettingsRouteDestinationView: View {
             HelpTopicView(topicID: id)
         case .about:
             SettingsAboutView()
+        case .acknowledgements:
+            SettingsAcknowledgementsView()
+        case .acknowledgement(let id):
+            SettingsAcknowledgementView(id: id)
         case .diagnostics:
             DiagnosticsView()
         case .refreshLogs:

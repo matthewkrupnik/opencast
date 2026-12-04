@@ -17,7 +17,7 @@ final class EpisodeTranscriptGenerationBackgroundSession {
 
     private static let logger = Logger(subsystem: "mk.lan.opencast", category: "TranscriptGenerationBackground")
     private static let title = "Generating Transcript"
-    private static let pausedSubtitle = "Paused — open OpenCast to resume"
+    private static let pausedSubtitle = "Paused — open Unspliced to resume"
     private static let creepInterval: Duration = .seconds(2)
 
     @ObservationIgnored private let scheduler: any AdFreePassContinuedTaskScheduling

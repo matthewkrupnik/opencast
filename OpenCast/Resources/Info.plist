@@ -14,7 +14,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>opencast</string>
+	<string>Unspliced</string>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>

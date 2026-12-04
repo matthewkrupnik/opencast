@@ -87,7 +87,7 @@ struct EpisodeTranscriptMenu: View {
         ) {
             Button("Improve Transcript", action: onImproveTranscript)
         } message: {
-            Text("This re-transcribes the episode with Apple Speech for better accuracy. Keep OpenCast open while it runs — improving works only in the foreground and starts over if the app is closed or backgrounded. Your current transcript stays until the improved one is ready.")
+            Text("This re-transcribes the episode with Apple Speech for better accuracy. Keep Unspliced open while it runs — improving works only in the foreground and starts over if the app is closed or backgrounded. Your current transcript stays until the improved one is ready.")
         }
     }
 

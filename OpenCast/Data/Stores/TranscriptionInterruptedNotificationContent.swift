@@ -5,10 +5,10 @@ struct TranscriptionInterruptedNotificationContent: Equatable {
     init(episodeTitle _: String?, restoredPriorTranscript: Bool) {
         if restoredPriorTranscript {
             title = "Transcript improvement stopped"
-            body = "Improving only runs while OpenCast is open. Your existing transcript is unchanged."
+            body = "Improving only runs while Unspliced is open. Your existing transcript is unchanged."
         } else {
             title = "Transcription interrupted"
-            body = "Apple transcription only runs while OpenCast is open. Open OpenCast and generate again — it starts over from the beginning."
+            body = "Apple transcription only runs while Unspliced is open. Open Unspliced and generate again — it starts over from the beginning."
         }
     }
 }

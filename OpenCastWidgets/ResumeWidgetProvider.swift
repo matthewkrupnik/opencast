@@ -3,7 +3,7 @@ import WidgetKit
 
 struct ResumeWidgetProvider: TimelineProvider {
     func placeholder(in context: Context) -> ResumeWidgetEntry {
-        ResumeWidgetEntry(date: .now, snapshot: ResumeWidgetSnapshot(episodeID: "preview", title: "Your next listen", showTitle: "OpenCast", updatedAt: .now, progressBucket: 0, artwork: nil))
+        ResumeWidgetEntry(date: .now, snapshot: ResumeWidgetSnapshot(episodeID: "preview", title: "Your next listen", showTitle: "Unspliced", updatedAt: .now, progressBucket: 0, artwork: nil))
     }
 
     func getSnapshot(in context: Context, completion: @escaping (ResumeWidgetEntry) -> Void) {

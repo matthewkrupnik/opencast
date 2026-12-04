@@ -16,7 +16,7 @@ enum AVFoundationPlaybackDiagnosticsFormatter {
         events: [String]
     ) -> String {
         var lines: [String] = [
-            "opencast Playback Diagnostics",
+            "Unspliced Playback Diagnostics",
             "updated: \(Date.now.formatted(.dateTime.year().month().day().hour().minute().second()))",
             "",
             "episode.id: \(snapshot.currentEpisode?.id.rawValue ?? "nil")",

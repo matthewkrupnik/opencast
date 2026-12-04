@@ -25,7 +25,7 @@ struct ResumeWidgetView: View {
             } else {
                 Image(systemName: "headphones").font(.largeTitle).foregroundStyle(.tint)
                 Text("Ready when you are").font(.headline)
-                Text("Choose an episode in OpenCast.").font(.caption).foregroundStyle(.secondary)
+                Text("Choose an episode in Unspliced.").font(.caption).foregroundStyle(.secondary)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)

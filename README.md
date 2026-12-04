@@ -1,4 +1,10 @@
+# Unspliced
 
+**Unspliced** is a fork of [opencast](https://github.com/connlark/opencast) by Connor Larkin. Both are open source under the [MIT License](LICENSE); the fork keeps opencast's copyright notice and adds its own. Third-party licenses for code and models bundled in the app (curl, WhisperKit/Argmax OSS, swift-transformers, OpenAI Whisper) are shown in the app under Settings › About › Acknowledgements and kept in `OpenCast/Resources/Acknowledgements/`.
+
+The rest of this README is opencast's own description. Internal names (targets, modules, bundle IDs `mk.lan.opencast*`, the `opencast://` URL scheme) keep the opencast name so upstream changes still merge cleanly.
+
+---
 
 <img src="Server/Website/public/brand/icon-light-192.png" alt="opencast app icon" width="96">
 

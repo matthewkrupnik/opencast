@@ -753,7 +753,7 @@
 				DEVELOPMENT_TEAM = XF6X92W4W9;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = OpenCastWidgets/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = OpenCast;
+				INFOPLIST_KEY_CFBundleDisplayName = Unspliced;
 				IPHONEOS_DEPLOYMENT_TARGET = 27.1;
 				MARKETING_VERSION = 2026.12.1;
 				PRODUCT_BUNDLE_IDENTIFIER = mk.lan.opencast.widgets;
@@ -779,7 +779,7 @@
 				DEVELOPMENT_TEAM = XF6X92W4W9;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = OpenCastWidgets/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = OpenCast;
+				INFOPLIST_KEY_CFBundleDisplayName = Unspliced;
 				IPHONEOS_DEPLOYMENT_TARGET = 27.1;
 				MARKETING_VERSION = 2026.12.1;
 				PRODUCT_BUNDLE_IDENTIFIER = mk.lan.opencast.widgets;
@@ -931,7 +931,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = OpenCast/Resources/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = opencast;
+				INFOPLIST_KEY_CFBundleDisplayName = Unspliced;
 				IPHONEOS_DEPLOYMENT_TARGET = 27.1;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -963,7 +963,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = OpenCast/Resources/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = opencast;
+				INFOPLIST_KEY_CFBundleDisplayName = Unspliced;
 				IPHONEOS_DEPLOYMENT_TARGET = 27.1;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -1143,7 +1143,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = OpenCast/Resources/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = opencast;
+				INFOPLIST_KEY_CFBundleDisplayName = Unspliced;
 				IPHONEOS_DEPLOYMENT_TARGET = 27.1;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -1361,7 +1361,7 @@
 				DEVELOPMENT_TEAM = XF6X92W4W9;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = OpenCastWidgets/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = OpenCast;
+				INFOPLIST_KEY_CFBundleDisplayName = Unspliced;
 				IPHONEOS_DEPLOYMENT_TARGET = 27.1;
 				MARKETING_VERSION = 2026.12.1;
 				PRODUCT_BUNDLE_IDENTIFIER = mk.lan.opencast.widgets;

@@ -420,7 +420,7 @@ final class NotificationSettingsStore {
     private func recordSync(_ response: NotificationSubscriptionSyncResponse) {
         if response.registrationReady == false {
             isRegistrationConfirmed = false
-            lastErrorMessage = "Push registration needs to be renewed. OpenCast will retry when you reopen the app."
+            lastErrorMessage = "Push registration needs to be renewed. Unspliced will retry when you reopen the app."
         }
         lastSyncedAt = .now
         lastSyncMessage = response.pending.isEmpty

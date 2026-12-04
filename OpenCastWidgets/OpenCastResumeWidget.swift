@@ -9,7 +9,7 @@ struct OpenCastResumeWidget: Widget {
                 .containerBackground(.background, for: .widget)
         }
         .configurationDisplayName("Resume Playback")
-        .description("Continue your current OpenCast episode.")
+        .description("Continue your current Unspliced episode.")
         .supportedFamilies([.systemSmall])
     }
 }

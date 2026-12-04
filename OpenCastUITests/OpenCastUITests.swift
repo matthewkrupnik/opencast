@@ -496,7 +496,7 @@ final class OpenCastUITests: XCTestCase {
         // Onboarding needs nothing from iCloud, so it is up long before a
         // slow account check answers.
         assertExists(
-            app.staticTexts["Welcome to opencast!"],
+            app.staticTexts["Welcome to Unspliced!"],
             named: "onboarding welcome during a slow iCloud account check",
             timeout: 20
         )
@@ -551,7 +551,7 @@ final class OpenCastUITests: XCTestCase {
         app.launchEnvironment["OPENCAST_UI_TEST_DIRECTORY_FIXTURE"] = "1"
         app.launch()
 
-        assertExists(app.staticTexts["Welcome to opencast!"], named: "onboarding welcome")
+        assertExists(app.staticTexts["Welcome to Unspliced!"], named: "onboarding welcome")
         assertExists(app.staticTexts["No third-party analytics"], named: "no third-party analytics pitch")
         assertExists(elementContaining(label: "View Source on GitHub", in: app), named: "source pitch link")
         assertExists(app.staticTexts["No ads of our own"], named: "no ads of our own pitch")
@@ -562,7 +562,7 @@ final class OpenCastUITests: XCTestCase {
         assertExists(app.buttons["Skip"], named: "Skip OPML onboarding action")
         app.buttons["Apple Podcasts Export Shortcut"].tap()
         assertExists(
-            app.staticTexts["This iCloud Shortcut helps export your Apple Podcasts subscriptions into an OPML file that opencast can import."],
+            app.staticTexts["This iCloud Shortcut helps export your Apple Podcasts subscriptions into an OPML file that Unspliced can import."],
             named: "Apple Podcasts Shortcut explainer"
         )
         assertExists(app.buttons["Open Shortcut"], named: "Open Shortcut link")
@@ -592,7 +592,7 @@ final class OpenCastUITests: XCTestCase {
         app.buttons["Done"].tap()
         assertExists(app.buttons["Add This American Life"], named: "fallback sample confirmation action")
         assertExists(
-            elementContaining(label: "opencast will add This American Life", in: app),
+            elementContaining(label: "Unspliced will add This American Life", in: app),
             named: "fallback sample confirmation copy"
         )
     }
@@ -611,7 +611,7 @@ final class OpenCastUITests: XCTestCase {
         attachSmokeScreenshot(named: "settings_debug_run_onboarding")
 
         runOnboardingButton.tap()
-        assertExists(app.staticTexts["Welcome to opencast!"], named: "debug onboarding welcome")
+        assertExists(app.staticTexts["Welcome to Unspliced!"], named: "debug onboarding welcome")
         attachSmokeScreenshot(named: "settings_debug_onboarding_welcome_light")
 
         app.buttons["Continue"].tap()
@@ -636,7 +636,7 @@ final class OpenCastUITests: XCTestCase {
         let app = makeOnboardingApp(forcesDarkMode: false, seedsLibrary: true)
         app.launch()
 
-        assertExists(app.staticTexts["Welcome to opencast!"], named: "clean onboarding welcome", timeout: 20)
+        assertExists(app.staticTexts["Welcome to Unspliced!"], named: "clean onboarding welcome", timeout: 20)
         assertExists(app.staticTexts["1 subscription restored"], named: "iCloud restore notification", timeout: 10)
         attachSmokeScreenshot(named: "onboarding_imported_subscription_notice_light")
         app.buttons["Continue"].tap()
@@ -4356,7 +4356,7 @@ final class OpenCastUITests: XCTestCase {
         let app = makeOnboardingApp(forcesDarkMode: false)
         app.launch()
 
-        assertExists(app.staticTexts["Welcome to opencast!"], named: "clean onboarding welcome", timeout: 20)
+        assertExists(app.staticTexts["Welcome to Unspliced!"], named: "clean onboarding welcome", timeout: 20)
         app.buttons["Continue"].tap()
         assertExists(app.buttons["Skip"], named: "Skip OPML onboarding action")
         app.buttons["Skip"].tap()
@@ -4390,7 +4390,7 @@ final class OpenCastUITests: XCTestCase {
         let app = makeOnboardingApp(forcesDarkMode: false)
         app.launch()
 
-        assertExists(app.staticTexts["Welcome to opencast!"], named: "clean onboarding welcome", timeout: 20)
+        assertExists(app.staticTexts["Welcome to Unspliced!"], named: "clean onboarding welcome", timeout: 20)
         app.buttons["Continue"].tap()
         assertExists(app.buttons["Skip"], named: "Skip OPML onboarding action")
         app.buttons["Skip"].tap()
@@ -4469,7 +4469,7 @@ final class OpenCastUITests: XCTestCase {
         let app = makeOnboardingApp(forcesDarkMode: false)
         app.launch()
 
-        assertExists(app.staticTexts["Welcome to opencast!"], named: "clean onboarding welcome", timeout: 20)
+        assertExists(app.staticTexts["Welcome to Unspliced!"], named: "clean onboarding welcome", timeout: 20)
         app.buttons["Continue"].tap()
         assertExists(app.buttons["Skip"], named: "Skip OPML onboarding action")
         app.buttons["Skip"].tap()
@@ -4847,7 +4847,8 @@ final class OpenCastUITests: XCTestCase {
 
         // Never taps Rate: it may show the system sheet.
         for identifier in [
-            "Settings Row Rate opencast",
+            "Settings Row Rate Unspliced",
+            "Settings Row Acknowledgements",
             "Help Link siri",
         ] {
             // Links surface as links, the rest as buttons.
@@ -4860,6 +4861,15 @@ final class OpenCastUITests: XCTestCase {
             XCTAssertTrue(element.exists, "\(identifier) should exist on About")
         }
         attachSmokeScreenshot(named: "settings_about_links")
+
+        app.buttons["Settings Row Acknowledgements"].firstMatch.tap()
+        let upstreamRow = app.buttons["Acknowledgement Row opencast"].firstMatch
+        assertExists(upstreamRow, named: "opencast acknowledgement row")
+        upstreamRow.tap()
+        assertExists(
+            app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Copyright (c) 2026 Connor Larkin")).firstMatch,
+            named: "opencast license text"
+        )
     }
 
     @MainActor

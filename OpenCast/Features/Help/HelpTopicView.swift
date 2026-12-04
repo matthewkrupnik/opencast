@@ -39,7 +39,7 @@ struct HelpTopicView: View {
         ContentUnavailableView {
             Label("Topic Unavailable", systemImage: "questionmark.circle")
         } description: {
-            Text("This help topic isn't available in this version of opencast.")
+            Text("This help topic isn't available in this version of Unspliced.")
         }
     }
 }

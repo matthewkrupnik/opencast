@@ -31,7 +31,7 @@ struct HelpHubView: View {
         ContentUnavailableView {
             Label("Help Unavailable", systemImage: "questionmark.circle")
         } description: {
-            Text(loadErrorMessage ?? "No help topics are available for this version of opencast.")
+            Text(loadErrorMessage ?? "No help topics are available for this version of Unspliced.")
         }
     }
 }

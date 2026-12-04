@@ -6,10 +6,10 @@ import SwiftUI
 struct SettingsAboutRateRow: View {
     var body: some View {
         Button(action: rate) {
-            Label("Rate opencast", systemImage: "star")
+            Label("Rate Unspliced", systemImage: "star")
                 .foregroundStyle(Color.primary)
         }
-        .accessibilityIdentifier("Settings Row Rate opencast")
+        .accessibilityIdentifier("Settings Row Rate Unspliced")
     }
 
     /// `AppStore.requestReview(in:)` rather than the `requestReview`

@@ -31,7 +31,7 @@ struct EpisodeNotificationViewModel {
         let payload = Self.opencastPayload(from: content.userInfo)
         let resolvedPodcastTitle = Self.nonEmptyString(content.title)
             ?? Self.nonEmptyString(payload?["podcast_title"])
-            ?? "OpenCast"
+            ?? "Unspliced"
         let resolvedEpisodeTitle = Self.nonEmptyString(content.subtitle)
             ?? Self.nonEmptyString(payload?["episode_title"])
             ?? "New episode"
@@ -83,10 +83,6 @@ struct EpisodeNotificationViewModel {
     }
 
     var podcastInitials: String {
-        if podcastTitle == "OpenCast" {
-            return "OC"
-        }
-
         let initials = podcastTitle
             .split(whereSeparator: { !$0.isLetter && !$0.isNumber })
             .prefix(2)
@@ -95,7 +91,7 @@ struct EpisodeNotificationViewModel {
             .joined()
             .uppercased()
 
-        return initials.isEmpty ? "OC" : initials
+        return initials.isEmpty ? "U" : initials
     }
 
     private static func opencastPayload(from userInfo: [AnyHashable: Any]) -> [String: Any]? {

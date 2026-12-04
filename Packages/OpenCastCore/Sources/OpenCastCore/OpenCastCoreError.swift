@@ -21,7 +21,7 @@ public enum OpenCastCoreError: Error, Equatable, LocalizedError, Sendable {
         case .notAFeed(let rootElement):
             switch rootElement {
             case "feed":
-                "This is an Atom feed. OpenCast supports RSS feeds only."
+                "This is an Atom feed. Unspliced supports RSS feeds only."
             case "html":
                 "This address returned a web page instead of an RSS feed."
             default:

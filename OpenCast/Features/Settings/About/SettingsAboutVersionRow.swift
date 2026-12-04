@@ -24,7 +24,7 @@ struct SettingsAboutVersionRow: View {
     }
 
     private func copyVersion() {
-        UIPasteboard.general.string = "opencast \(OpenCastAppVersion.displayText)"
+        UIPasteboard.general.string = "Unspliced \(OpenCastAppVersion.displayText)"
         withAnimation {
             showsCopied = true
         }

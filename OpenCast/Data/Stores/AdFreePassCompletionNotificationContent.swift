@@ -19,7 +19,7 @@ struct AdFreePassCompletionNotificationContent: Equatable {
                 return nil
             }
             title = "Ad detection paused"
-            body = "iOS paused background processing. It will pick up where it left off next time you open OpenCast."
+            body = "iOS paused background processing. It will pick up where it left off next time you open Unspliced."
             return
         }
 

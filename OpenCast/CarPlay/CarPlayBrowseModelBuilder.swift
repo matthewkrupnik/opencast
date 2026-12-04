@@ -156,7 +156,7 @@ enum CarPlayBrowseModelBuilder {
             sections: sections,
             continuationTitle: "More Playlists",
             emptyTitleVariants: ["No Playlists", "None"],
-            emptySubtitleVariants: ["Create playlists from OpenCast on your phone."],
+            emptySubtitleVariants: ["Create playlists from Unspliced on your phone."],
             isLoading: isLoading,
             limits: limits
         )

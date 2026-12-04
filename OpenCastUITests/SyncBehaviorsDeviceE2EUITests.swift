@@ -494,7 +494,7 @@ final class SyncBehaviorsDeviceE2EUITests: XCTestCase {
         if isAttachOnly {
             if app.state != .runningForeground {
                 XCUIApplication(bundleIdentifier: "com.apple.springboard")
-                    .icons["OpenCast"].firstMatch.tap()
+                    .icons["Unspliced"].firstMatch.tap()
             }
             XCTAssertTrue(
                 app.wait(for: .runningForeground, timeout: 60),

@@ -17,7 +17,7 @@ struct SettingsAboutHeroSection: View {
                     .frame(width: Self.heroSide, height: Self.heroSide)
                     .frame(maxWidth: .infinity)
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("opencast glass icon")
+                    .accessibilityLabel("Unspliced glass icon")
                     .accessibilityValue(isShowingModel && model.showsBack ? "Engraved back: with thanks to gonzalo flirt, Derek Passen and Shreyas Patil" : "Icon front")
                     .accessibilityAddTraits(.isImage)
                     // Dragging is the only visible way to turn the icon.
@@ -29,7 +29,7 @@ struct SettingsAboutHeroSection: View {
                     .accessibilityIdentifier("About Glass Hero")
 
                 VStack(spacing: 4) {
-                    Text("opencast")
+                    Text("Unspliced")
                         .font(.title2.bold())
                     Text("skip ads. open source.")
                         .font(.subheadline)

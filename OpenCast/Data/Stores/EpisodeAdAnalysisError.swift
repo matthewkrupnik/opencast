@@ -27,7 +27,7 @@ enum EpisodeAdAnalysisError: LocalizedError, Sendable, Equatable {
         case .analysisTimedOut:
             "Promo/ad analysis took too long. Try again."
         case .unrecognizedSpanKind:
-            "Promo/ad analysis returned a span kind this version of OpenCast doesn't recognize."
+            "Promo/ad analysis returned a span kind this version of Unspliced doesn't recognize."
         case .keyRequired(let reason):
             "Promo/ad analysis needs a key in Settings › AI Services (\(reason.rawValue))."
         case .runInterrupted:

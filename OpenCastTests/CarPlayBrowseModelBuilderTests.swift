@@ -286,7 +286,7 @@ struct CarPlayBrowseModelBuilderTests {
         #expect(empty.rowCount == 0)
         #expect(empty.continuation == nil)
         #expect(empty.emptyTitleVariants == ["No Playlists", "None"])
-        #expect(empty.emptySubtitleVariants == ["Create playlists from OpenCast on your phone."])
+        #expect(empty.emptySubtitleVariants == ["Create playlists from Unspliced on your phone."])
         #expect(!empty.showsSpinnerWhileEmpty)
         #expect(loading.emptyTitleVariants == ["Loading…"])
         #expect(loading.emptySubtitleVariants.isEmpty)

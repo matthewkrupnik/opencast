@@ -111,7 +111,7 @@ final class NotificationSecurityUITests: XCTestCase {
         app.launchEnvironment["OPENCAST_FORCE_LIGHT_MODE"] = "1"
         app.launch()
 
-        XCTAssertTrue(app.staticTexts["Welcome to opencast!"].existsOrWait(timeout: 20))
+        XCTAssertTrue(app.staticTexts["Welcome to Unspliced!"].existsOrWait(timeout: 20))
         app.buttons["Continue"].tap()
         XCTAssertTrue(app.buttons["Skip"].existsOrWait(timeout: 10))
         app.buttons["Skip"].tap()

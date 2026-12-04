@@ -245,7 +245,7 @@ struct EpisodeAdFreePassBackgroundSessionTests {
         session.noteQueueTerminal(.awaitingConsent)
 
         #expect(handle.completions == [false])
-        #expect(handle.titleUpdates.last?.subtitle == "Needs your OK to download the speech model - open OpenCast.")
+        #expect(handle.titleUpdates.last?.subtitle == "Needs your OK to download the speech model - open Unspliced.")
     }
 
     @Test("Device ad detection creeps inside each step's slice over the step budget and moves with every answered step")

@@ -388,7 +388,7 @@ struct OpenCastHTTPClientTests {
 
     @Test("General user agent is URL-free and every session's default")
     func generalUserAgentIsURLFreeSessionDefault() {
-        #expect(OpenCastURLSessionFactory.generalUserAgent(version: "2026.9.3") == "OpenCast/2026.9.3")
+        #expect(OpenCastURLSessionFactory.generalUserAgent(version: "2026.9.3") == "Unspliced/2026.9.3")
         #expect(OpenCastURLSessionFactory.userAgent == OpenCastURLSessionFactory.generalUserAgent(version: "1.0"))
         #expect(!OpenCastURLSessionFactory.userAgent.contains("://"))
         for configuration in [

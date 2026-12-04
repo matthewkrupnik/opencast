@@ -31,7 +31,7 @@ struct EpisodeChaptersSummaryControlsCard: View {
                         .foregroundStyle(.secondary)
                 }
             case .creatorChaptersAvailable:
-                Text("This show publishes its own chapters for this episode, so OpenCast doesn’t generate them.")
+                Text("This show publishes its own chapters for this episode, so Unspliced doesn’t generate them.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
